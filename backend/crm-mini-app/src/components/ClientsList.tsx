@@ -1,0 +1,150 @@
+import { useEffect, useState } from 'react'
+import { Button, Caption, Cell, List, Section, Text, Title } from '@telegram-apps/telegram-ui'
+
+// Same shape as the backend's GET /api/v1/clients (only the fields shown here).
+type ClientStatus = 'active' | 'churned' | 'vip'
+
+interface Client {
+  id: string
+  first_name: string
+  last_name: string | null
+  phone: string | null
+  last_visit: string | null // YYYY-MM-DD
+  status: ClientStatus
+}
+
+interface ClientsPage {
+  items: Client[]
+  total: number
+  limit: number
+  offset: number
+}
+
+const PAGE_SIZE = 20
+const LOAD_ERROR = 'Ошибка загрузки'
+
+const STATUS_BADGES: Record<ClientStatus, { label: string; color: string }> = {
+  active: { label: 'Активный', color: '#34c759' },
+  churned: { label: 'Ушёл', color: '#ff3b30' },
+  vip: { label: 'VIP', color: '#007aff' },
+}
+
+const dateFormat = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC' })
+
+function clientsUrl(offset: number): string {
+  return `http://localhost:8000/api/v1/clients?limit=${PAGE_SIZE}&offset=${offset}`
+}
+
+function fullName(client: Client): string {
+  return [client.first_name, client.last_name].filter(Boolean).join(' ')
+}
+
+function formatDate(isoDate: string): string {
+  const date = new Date(isoDate)
+  return Number.isNaN(date.getTime()) ? isoDate : dateFormat.format(date)
+}
+
+// "phone, last visit" - either part may be missing.
+function subtitle(client: Client): string | undefined {
+  const parts = [client.phone, client.last_visit ? formatDate(client.last_visit) : null].filter(Boolean)
+  return parts.length > 0 ? parts.join(', ') : undefined
+}
+
+function StatusBadge({ status }: { status: ClientStatus }) {
+  const badge = STATUS_BADGES[status] ?? { label: status, color: 'inherit' }
+  return (
+    <Text weight="2" style={{ color: badge.color }}>
+      {badge.label}
+    </Text>
+  )
+}
+
+export function ClientsList() {
+  const [page, setPage] = useState<ClientsPage | null>(null)
+  const [offset, setOffset] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    // Aborting on cleanup drops the answer of a superseded page (fast clicks, StrictMode's second run, unmount).
+    const controller = new AbortController()
+
+    fetch(clientsUrl(offset), {
+      headers: { Accept: 'application/json', 'X-Debug-Telegram-Id': '123456789' },
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) {
+          setError(LOAD_ERROR)
+          return
+        }
+        setPage((await res.json()) as ClientsPage)
+      })
+      .catch(() => {
+        // Network failure, CORS rejection or a body that is not valid JSON.
+        if (!controller.signal.aborted) setError(LOAD_ERROR)
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false)
+      })
+
+    return () => controller.abort()
+  }, [offset])
+
+  const goTo = (nextOffset: number) => {
+    setLoading(true)
+    setError(null)
+    setOffset(Math.max(0, nextOffset))
+  }
+
+  const total = page?.total ?? 0
+  const hasPrev = offset > 0
+  const hasNext = offset + PAGE_SIZE < total
+
+  return (
+    <List>
+      <div className="px-4 pt-6 pb-2">
+        <Title level="1" weight="1">
+          Клиенты
+        </Title>
+      </div>
+
+      {loading && (
+        <div className="px-4 pt-2">
+          <Caption>Загрузка…</Caption>
+        </div>
+      )}
+
+      {!loading && error !== null && (
+        <div className="px-4 pt-2">
+          <Caption style={{ color: 'red' }}>{error}</Caption>
+        </div>
+      )}
+
+      {!loading && error === null && page !== null && page.items.length === 0 && (
+        <div className="px-4 pt-2">
+          <Caption>Клиентов пока нет</Caption>
+        </div>
+      )}
+
+      {!loading && error === null && page !== null && page.items.length > 0 && (
+        <Section header="Список клиентов" footer={`${offset + 1}–${offset + page.items.length} из ${page.total}`}>
+          {page.items.map((client) => (
+            <Cell key={client.id} subtitle={subtitle(client)} after={<StatusBadge status={client.status} />}>
+              {fullName(client)}
+            </Cell>
+          ))}
+        </Section>
+      )}
+
+      <div style={{ display: 'flex', gap: 12, padding: 16 }}>
+        <Button mode="bezeled" size="m" stretched disabled={loading || !hasPrev} onClick={() => goTo(offset - PAGE_SIZE)}>
+          Назад
+        </Button>
+        <Button mode="bezeled" size="m" stretched disabled={loading || !hasNext} onClick={() => goTo(offset + PAGE_SIZE)}>
+          Вперёд
+        </Button>
+      </div>
+    </List>
+  )
+}
