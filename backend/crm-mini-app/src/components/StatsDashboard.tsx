@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Caption, Cell, List, Section, Text, Title } from '@telegram-apps/telegram-ui'
+import { PromoRedeem } from './PromoRedeem'
 
 // Same shape as the backend's GET /api/v1/returns/stats (only the fields shown here).
 interface ReturnsBySource {
@@ -99,6 +100,8 @@ export function StatsDashboard() {
           Средний чек
         </Cell>
       </Section>
+
+      <PromoRedeem />
 
       <Section header="Возвраты по источнику" footer={`Всего возвратов: ${totalReturns}`}>
         {SOURCE_KEYS.map((key) => {

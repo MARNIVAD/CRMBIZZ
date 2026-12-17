@@ -10,6 +10,7 @@ from typing import Any
 
 import httpx
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -18,11 +19,15 @@ from app.models.base import utcnow
 from app.models.campaign import Campaign, CampaignStatus
 from app.models.message_log import MessageLog, MessageStatus, SourceType
 from app.services import segment, telegram_client
+from app.services.codes import random_code
 from app.services.telegram_client import SendOutcome, SendResult
 
 logger = logging.getLogger(__name__)
 
 STARTABLE = (CampaignStatus.DRAFT, CampaignStatus.SCHEDULED)
+PROMO_CODE_LENGTH = 4
+PROMO_PLACEHOLDER = "{promo_code}"
+_MAX_PROMO_ATTEMPTS = 20
 Sender = Callable[[httpx.AsyncClient, int, str], Awaitable[SendResult]]
 
 _OUTCOME_TO_STATUS = {
@@ -97,6 +102,48 @@ async def _already_logged(db: AsyncSession, campaign_id: uuid.UUID) -> set[uuid.
     return {client_id for client_id in rows if client_id is not None}
 
 
+def render_message(text: str, promo_code: str) -> str:
+    """Put ``promo_code`` into the campaign text.
+
+    ``{promo_code}`` is replaced when present, otherwise ``\\n\\nТвой промокод: <code>`` is appended.
+    Plain ``str.replace`` (not ``str.format``): a text with other braces, e.g. ``{first_name}``, must not crash.
+    """
+    if PROMO_PLACEHOLDER in text:
+        return text.replace(PROMO_PLACEHOLDER, promo_code)
+    return f"{text}\n\nТвой промокод: {promo_code}"
+
+
+async def _create_pending_log(
+    db: AsyncSession, *, business_id: uuid.UUID, client_id: uuid.UUID, campaign_id: uuid.UUID
+) -> MessageLog:
+    """Insert (and commit) a ``pending`` log row that already owns a promo code unique inside the business.
+
+    The code is committed BEFORE the network call because it has to be in the message text. A collision
+    with an existing code of the same business (partial unique index) just draws a new one.
+    """
+    for _ in range(_MAX_PROMO_ATTEMPTS):
+        log = MessageLog(
+            business_id=business_id,
+            client_id=client_id,
+            source_type=SourceType.CAMPAIGN,
+            source_id=campaign_id,
+            status=MessageStatus.PENDING,
+            sent_at=utcnow(),
+            promo_code=random_code(PROMO_CODE_LENGTH),
+        )
+        try:
+            async with db.begin_nested():  # a failed insert must not poison the surrounding transaction
+                db.add(log)
+                await db.flush()
+        except IntegrityError as exc:
+            if "promo_code" in str(exc.orig):
+                continue
+            raise
+        await db.commit()
+        return log
+    raise RuntimeError("Could not generate a unique promo code")  # business has used (almost) every 4-char code
+
+
 async def _claim(db: AsyncSession, campaign_id: uuid.UUID) -> Campaign | None:
     """Lock the campaign for the delivery loop; ``None`` unless it is in ``sending``.
 
@@ -149,21 +196,15 @@ async def deliver_campaign(
                 stats["already_sent"] += 1
                 continue
 
-            log = MessageLog(
-                business_id=business_id,
-                client_id=client.id,
-                source_type=SourceType.CAMPAIGN,
-                source_id=campaign_id,
-                status=MessageStatus.PENDING,
-                sent_at=utcnow(),
-            )
-            db.add(log)
-            await db.commit()  # persisted before the network call
+            log = await _create_pending_log(db, business_id=business_id, client_id=client.id, campaign_id=campaign_id)
+            assert log.promo_code is not None
 
-            result = await sender(http, client.telegram_id, text)
+            result = await sender(http, client.telegram_id, render_message(text, log.promo_code))
             log.status = _OUTCOME_TO_STATUS[result.outcome]
             log.telegram_message_id = result.message_id
             log.sent_at = utcnow()
+            if result.outcome is not SendOutcome.SENT:
+                log.promo_code = None  # the client never received it, so it must not be redeemable
             stats[result.outcome.value] += 1
             if result.outcome is SendOutcome.FAILED and first_error is None:
                 first_error = result.error

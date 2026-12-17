@@ -165,6 +165,20 @@ class CampaignNotFound(AppException):
     default_detail = "Campaign not found"
 
 
+class PromoCodeNotFound(AppException):
+    """No sent message of this business carries the code (also: a code of another business)."""
+
+    status_code = 404
+    code = "promo_code_not_found"
+    default_detail = "Promo code not found"
+
+
+class PromoCodeAlreadyRedeemed(AppException):
+    status_code = 409
+    code = "promo_code_already_redeemed"
+    default_detail = "Promo code has already been redeemed"
+
+
 class TaskQueueUnavailable(AppException):
     """The Celery broker (Redis) can't be reached, so background work can't be started."""
 

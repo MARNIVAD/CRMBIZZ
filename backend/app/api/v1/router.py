@@ -11,6 +11,7 @@ from app.api.v1.endpoints import (
     campaigns,
     clients,
     payments,
+    promos,
     qr,
     returns,
     stats,
@@ -25,6 +26,7 @@ api_router.include_router(clients.router)
 api_router.include_router(returns.router)
 api_router.include_router(triggers.router)
 api_router.include_router(campaigns.router)
+api_router.include_router(promos.router)
 api_router.include_router(stats.router)
 api_router.include_router(payments.router)
 api_router.include_router(payments.webhooks_router)
