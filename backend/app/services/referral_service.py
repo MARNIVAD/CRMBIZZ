@@ -6,31 +6,47 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.exceptions import InvalidReferralCode
+from app.core.exceptions import InvalidReferralCode, ReferralCodeAlreadySet, ReferralCodeTaken
 from app.models.base import utcnow
 from app.models.business import Business
 from app.models.invoice import Invoice
 from app.models.referral_reward import ReferralReward, RewardStatus, RewardType
-from app.services.codes import random_code
-
-REFERRAL_CODE_LENGTH = 8
-_MAX_ATTEMPTS = 10
 
 
-async def generate_unique_referral_code(db: AsyncSession) -> str:
-    """Return a random referral code that doesn't exist yet.
+async def claim_referral_code(db: AsyncSession, business: Business, code: str) -> Business:
+    """Set the business's own referral code, exactly once.
 
-    The unique index on ``businesses.referral_code`` remains the final guard against races.
+    ``code`` must already be normalised and validated (see ``ReferralCodeClaim``).
+
+    Raises:
+        ReferralCodeAlreadySet: the business already has a code (it can never be changed).
+        ReferralCodeTaken: another business uses this code (checked here, and by the unique index
+            on ``businesses.referral_code`` for two requests racing each other).
     """
-    for _ in range(_MAX_ATTEMPTS):
-        code = random_code(REFERRAL_CODE_LENGTH)
-        exists = await db.scalar(select(Business.id).where(Business.referral_code == code))
-        if exists is None:
-            return code
-    raise RuntimeError("Could not generate a unique referral code")  # practically unreachable
+    # Lock the row so two claims of the same business can't both pass the "already set" check.
+    locked = await db.scalar(select(Business).where(Business.id == business.id).with_for_update())
+    if locked is None:
+        raise ReferralCodeAlreadySet()  # business vanished mid-request; treated as "nothing to claim"
+    if locked.referral_code:
+        raise ReferralCodeAlreadySet()
+
+    taken = await db.scalar(select(Business.id).where(Business.referral_code == code, Business.id != locked.id))
+    if taken is not None:
+        raise ReferralCodeTaken()
+
+    locked.referral_code = code
+    try:
+        async with db.begin_nested():
+            await db.flush()
+    except IntegrityError as exc:
+        if "referral_code" in str(exc.orig):
+            raise ReferralCodeTaken() from exc
+        raise
+    return locked
 
 
 async def resolve_referrer(db: AsyncSession, referral_code: str | None) -> Business | None:

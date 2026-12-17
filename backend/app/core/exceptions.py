@@ -97,6 +97,22 @@ class InvalidReferralCode(AppException):
     default_detail = "Referral code not found"
 
 
+class ReferralCodeAlreadySet(AppException):
+    """The business already has its referral code; it is set once and cannot change."""
+
+    status_code = 409
+    code = "referral_code_already_set"
+    default_detail = "Промокод уже задан и не может быть изменен"
+
+
+class ReferralCodeTaken(AppException):
+    """Another business already uses this referral code."""
+
+    status_code = 409
+    code = "referral_code_taken"
+    default_detail = "Этот промокод уже занят"
+
+
 # --- Clients / triggers / campaigns -------------------------------------------
 class ClientNotFound(AppException):
     status_code = 404

@@ -5,6 +5,7 @@ import { CampaignForm } from './components/CampaignForm'
 import { CampaignsList } from './components/CampaignsList'
 import { ClientsList } from './components/ClientsList'
 import { MessageLogs } from './components/MessageLogs'
+import { Referral } from './components/Referral'
 import { StatsDashboard } from './components/StatsDashboard'
 import { navigate, usePath } from './lib/router'
 
@@ -15,6 +16,7 @@ function Screen({ path }: { path: string }) {
   if (path === '/campaigns') return <CampaignsList />
   if (path === '/campaigns/new') return <CampaignForm />
   if (path === '/journal') return <MessageLogs />
+  if (path === '/referral') return <Referral />
   const details = CAMPAIGN_DETAILS.exec(path)
   if (details !== null) return <CampaignDetails id={details[1]} />
   return (
@@ -25,6 +27,9 @@ function Screen({ path }: { path: string }) {
         </button>
         <button type="button" onClick={() => navigate('/journal')} style={linkStyle}>
           Журнал →
+        </button>
+        <button type="button" onClick={() => navigate('/referral')} style={linkStyle}>
+          Рефералка →
         </button>
       </nav>
       <StatsDashboard />

@@ -43,7 +43,7 @@ async def create_business(payload: BusinessCreate, db: DbSession, telegram_id: O
         name=payload.name,
         timezone=payload.timezone,
         referred_by_id=referrer.id if referrer else None,
-        referral_code=await referral_service.generate_unique_referral_code(db),
+        # referral_code stays NULL: the owner claims their own code once via PATCH /referrals/me.
     )
     db.add(business)
     try:
