@@ -7,7 +7,7 @@ from fastapi import APIRouter, status
 from app.api.v1.dependencies import CurrentBusiness, DbSession
 from app.models.business import Business
 from app.schemas.referral_program import ReferralCodeClaim, ReferralOverview
-from app.services import referral_service
+from app.services import referral_service, referral_stats
 
 router = APIRouter(prefix="/referrals", tags=["referrals"])
 
@@ -15,20 +15,21 @@ router = APIRouter(prefix="/referrals", tags=["referrals"])
 FALLBACK_REFERRAL_CODE = "MARNIVAD"
 
 
-def _overview(business: Business) -> ReferralOverview:
+async def _overview(db: DbSession, business: Business) -> ReferralOverview:
+    figures = await referral_stats.referral_figures(db, business.id)
     return ReferralOverview(
         referral_code=business.referral_code or FALLBACK_REFERRAL_CODE,
         has_custom_code=bool(business.referral_code),
-        balance=2500,  # MOCK
-        registrations=15,  # MOCK
-        paid_subscriptions=5,  # MOCK
+        balance=figures.balance,
+        registrations=figures.registrations,
+        paid_subscriptions=figures.paid_subscriptions,
     )
 
 
 @router.get("/me", response_model=ReferralOverview)
-async def my_referrals(business: CurrentBusiness) -> ReferralOverview:
-    """The current business's referral code and mock program figures."""
-    return _overview(business)
+async def my_referrals(business: CurrentBusiness, db: DbSession) -> ReferralOverview:
+    """The current business's referral code and its real referral figures."""
+    return await _overview(db, business)
 
 
 @router.patch(
@@ -42,4 +43,4 @@ async def my_referrals(business: CurrentBusiness) -> ReferralOverview:
 async def claim_my_referral_code(payload: ReferralCodeClaim, business: CurrentBusiness, db: DbSession) -> ReferralOverview:
     """Claim the business's own referral code. Allowed ONCE: after it is set it can never change."""
     updated = await referral_service.claim_referral_code(db, business, payload.referral_code)
-    return _overview(updated)
+    return await _overview(db, updated)

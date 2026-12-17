@@ -158,20 +158,23 @@ export function Referral() {
       )}
 
       {!loading && error === null && data !== null && data.has_custom_code && (
-        <>
-          <Section header="Твой промокод">
-            <Card style={cardStyle}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-                <Text weight="1" style={{ fontSize: 28, fontWeight: 700, letterSpacing: 2, fontFamily: 'monospace' }}>
-                  {data.referral_code}
-                </Text>
-                <Button size="s" mode="bezeled" onClick={copy}>
-                  Копировать
-                </Button>
-              </div>
-            </Card>
-          </Section>
+        <Section header="Твой промокод">
+          <Card style={cardStyle}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <Text weight="1" style={{ fontSize: 28, fontWeight: 700, letterSpacing: 2, fontFamily: 'monospace' }}>
+                {data.referral_code}
+              </Text>
+              <Button size="s" mode="bezeled" onClick={copy}>
+                Копировать
+              </Button>
+            </div>
+          </Card>
+        </Section>
+      )}
 
+      {/* Statistics and balance are shown in both modes: with zero referrals they read 0, never hidden. */}
+      {!loading && error === null && data !== null && (
+        <>
           <Section header="Статистика">
             <Card style={cardStyle}>
               <div style={{ display: 'grid', gap: 8 }}>
