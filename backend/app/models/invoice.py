@@ -65,3 +65,6 @@ class Invoice(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     rejection_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     activated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # idempotency guard
+    # Referral commission owed to the referrer for this paid invoice (amount * percent). NULL for invoices that
+    # were paid before commissions existed, and for businesses that were not referred.
+    commission_amount: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True, default=None)

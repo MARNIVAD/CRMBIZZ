@@ -37,7 +37,8 @@ export async function copyToClipboard(text: string): Promise<boolean> {
   }
 }
 
-const moneyFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 })
+// Kopecks are shown when present (33.5 -> "33,50"), whole amounts without decimals ("500").
+const moneyFormat = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
 
 export function formatRubles(amount: number): string {
   return `${moneyFormat.format(amount)} ₽`

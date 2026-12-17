@@ -20,7 +20,7 @@ async def _overview(db: DbSession, business: Business) -> ReferralOverview:
     return ReferralOverview(
         referral_code=business.referral_code or FALLBACK_REFERRAL_CODE,
         has_custom_code=bool(business.referral_code),
-        balance=figures.balance,
+        balance=float(figures.balance),
         registrations=figures.registrations,
         paid_subscriptions=figures.paid_subscriptions,
     )

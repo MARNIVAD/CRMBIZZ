@@ -21,7 +21,7 @@ from app.models.base import utcnow
 from app.models.business import Business, Tariff
 from app.models.invoice import Invoice, InvoiceStatus, Provider
 from app.schemas.payment import AdminAction, AdminVerify, PaymentCreate
-from app.services import referral_service
+from app.services import referral_commission, referral_service
 
 logger = logging.getLogger(__name__)
 
@@ -126,6 +126,8 @@ async def verify_invoice(db: AsyncSession, invoice_id: uuid.UUID, data: AdminVer
         invoice.status = InvoiceStatus.PAID
         invoice.paid_at = now
         invoice.rejection_reason = None
+        # Right after the status becomes paid: the referrer's commission on this invoice.
+        await referral_commission.calculate_and_save_commission(db, invoice.id)
     else:
         invoice.status = InvoiceStatus.REJECTED
         invoice.rejection_reason = data.reason

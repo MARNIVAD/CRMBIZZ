@@ -32,13 +32,13 @@ class ReferralOverview(BaseModel):
     """What the referral screen shows.
 
     ``referral_code`` is the business's real code (falls back to a placeholder while the business has none).
-    ``balance``, ``registrations`` and ``paid_subscriptions`` are MOCK values for now: the reward ledger and
-    referral attribution are not wired to this endpoint yet.
+    ``registrations`` and ``paid_subscriptions`` are counted from the database. ``balance`` is the sum of the
+    referral commissions on paid invoices, in the business's currency, with kopecks.
     """
 
     referral_code: str
     # True only when the owner has really claimed a code. The placeholder above does not count.
     has_custom_code: bool
-    balance: int
+    balance: float
     registrations: int
     paid_subscriptions: int
