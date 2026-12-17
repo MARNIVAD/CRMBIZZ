@@ -6,6 +6,7 @@ from app.models.campaign import Campaign, CampaignStatus
 from app.models.client import Client, ClientStatus
 from app.models.invoice import Invoice, InvoiceStatus, Provider
 from app.models.message_log import MessageLog, MessageStatus, SourceType
+from app.models.payout_request import PayoutRequest, PayoutStatus
 from app.models.referral_reward import ReferralReward, RewardStatus, RewardType
 from app.models.return_event import ReturnEvent, ReturnSource
 from app.models.trigger import Trigger, TriggerType
@@ -25,6 +26,8 @@ __all__ = [
     "MessageLog",
     "MessageStatus",
     "SourceType",
+    "PayoutRequest",
+    "PayoutStatus",
     "ReferralReward",
     "RewardStatus",
     "RewardType",

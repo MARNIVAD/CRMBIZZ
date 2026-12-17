@@ -228,6 +228,14 @@ class InvoiceNotFound(AppException):
     default_detail = "Invoice not found"
 
 
+class InsufficientBalance(AppException):
+    """Payout amount is larger than the reseller's available referral balance."""
+
+    status_code = 422
+    code = "insufficient_balance"
+    default_detail = "Payout amount is larger than the available balance"
+
+
 class InvalidInvoiceState(AppException):
     """Operation is not allowed for the invoice's current status."""
 

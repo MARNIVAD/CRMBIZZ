@@ -4,15 +4,18 @@ from __future__ import annotations
 
 import logging
 import uuid
+from decimal import Decimal
+from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 
 from app.api.v1.dependencies import AdminUser, DbSession, require_admin
 from app.core.exceptions import AdminForbidden
 from app.models.invoice import InvoiceStatus
+from app.schemas.admin_panel import AdminBusiness, AdminOverview, PayoutCreate, PayoutResult, ResellerRow, SubscriptionStatus
 from app.schemas.invoice import InvoiceResponse
 from app.schemas.payment import AdminVerify
-from app.services import billing_service
+from app.services import admin_panel_service, billing_service
 
 logger = logging.getLogger(__name__)
 
@@ -40,3 +43,32 @@ async def verify_invoice(invoice_id: uuid.UUID, payload: AdminVerify, admin: Adm
             # Invoice stays PAID with activated_at NULL: the task is idempotent and can be re-run.
             logger.exception("Could not enqueue activate_subscription for invoice %s", invoice.id)
     return response
+
+
+@router.get("/overview", response_model=AdminOverview)
+async def overview(db: DbSession) -> AdminOverview:
+    """Platform totals: businesses, resellers, paid revenue and reseller balances not yet paid out."""
+    return await admin_panel_service.overview(db)
+
+
+@router.get("/resellers", response_model=list[ResellerRow])
+async def list_resellers(db: DbSession) -> list[ResellerRow]:
+    """Every business that has claimed a referral code, with its referral figures and balance."""
+    return await admin_panel_service.list_resellers(db)
+
+
+@router.post("/resellers/{telegram_id}/payout", response_model=PayoutResult)
+async def payout_reseller(telegram_id: int, payload: PayoutCreate, db: DbSession) -> PayoutResult:
+    """Approve a payout from the reseller's balance. Rejected with 422 if it exceeds the balance."""
+    _, new_balance = await admin_panel_service.create_payout(db, telegram_id, Decimal(str(payload.amount)))
+    await db.commit()
+    return PayoutResult(success=True, new_balance=float(new_balance.quantize(Decimal("0.01"))))
+
+
+@router.get("/businesses", response_model=list[AdminBusiness])
+async def list_businesses(
+    db: DbSession,
+    status: Annotated[SubscriptionStatus | None, Query(description="active | expired | none; omit for all")] = None,
+) -> list[AdminBusiness]:
+    """All businesses with subscription status, months, last payment and total paid. Active first, newest first."""
+    return await admin_panel_service.list_businesses(db, status)

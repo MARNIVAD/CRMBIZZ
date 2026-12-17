@@ -53,8 +53,15 @@ function messageFromBody(body: unknown, status: number): string {
   return `Ошибка запроса (${status})`
 }
 
-export async function apiRequest<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json', 'X-Debug-Telegram-Id': DEBUG_TELEGRAM_ID }
+// `asTelegramId` acts as another account (the admin panel acts as the platform admin); default is the dev owner.
+export async function apiRequest<T>(
+  path: string,
+  init: { method?: string; body?: unknown; signal?: AbortSignal; asTelegramId?: string } = {},
+): Promise<T> {
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    'X-Debug-Telegram-Id': init.asTelegramId ?? DEBUG_TELEGRAM_ID,
+  }
   if (init.body !== undefined) headers['Content-Type'] = 'application/json'
 
   let res: Response

@@ -3,8 +3,10 @@
 Sources:
 * registrations: businesses whose ``referred_by_id`` is the current business (set at sign-up from the code).
 * paid_subscriptions: of those, the businesses with at least one invoice in status ``paid``.
-* balance: the sum of ``commission_amount`` over the PAID invoices of those referred businesses.
+* earned: the sum of ``commission_amount`` over the PAID invoices of those referred businesses.
   Commissions are written when an invoice becomes paid (see ``referral_commission``).
+* balance: earned minus every payout that is ``approved`` or ``completed`` (see ``admin_panel_service``).
+  This is the single definition of the balance, used by GET /referrals/me and the admin panel alike.
 """
 
 from __future__ import annotations
@@ -18,13 +20,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.business import Business
 from app.models.invoice import Invoice, InvoiceStatus
+from app.models.payout_request import PayoutRequest, PayoutStatus
 
 
 @dataclass(frozen=True, slots=True)
 class ReferralFigures:
     registrations: int
     paid_subscriptions: int
-    balance: Decimal  # sum of commissions, two decimal places
+    earned: Decimal  # sum of commissions, two decimal places
+    balance: Decimal  # earned minus approved/completed payouts
 
 
 async def referral_figures(db: AsyncSession, business_id: uuid.UUID) -> ReferralFigures:
@@ -50,10 +54,19 @@ async def referral_figures(db: AsyncSession, business_id: uuid.UUID) -> Referral
             Invoice.commission_amount.is_not(None),
         )
     )
-    balance = Decimal(commissions) if commissions is not None else Decimal("0")
+    earned = Decimal(commissions) if commissions is not None else Decimal("0")
+
+    paid_out = await db.scalar(
+        select(func.sum(PayoutRequest.amount)).where(
+            PayoutRequest.business_id == business_id,
+            PayoutRequest.status.in_((PayoutStatus.APPROVED, PayoutStatus.COMPLETED)),
+        )
+    )
+    balance = earned - (Decimal(paid_out) if paid_out is not None else Decimal("0"))
 
     return ReferralFigures(
         registrations=registrations,
         paid_subscriptions=paid_subscriptions,
+        earned=earned.quantize(Decimal("0.01")),
         balance=balance.quantize(Decimal("0.01")),
     )
