@@ -228,6 +228,44 @@ crontab -e
 > Важно: в `docker-compose.prod.yml` сервис `db` называется так же, но скрипт использует `docker-compose.yml` из `backend/` (он же dev). Перед включением cron убедитесь, что `scripts/backup_db.sh` указывает на `docker-compose.prod.yml` (см. примечание в конце).
 
 ---
+## 10a. Проверка восстановления
+
+Бэкап без проверенного восстановления не считается бэкапом. Проверяйте восстановление на **отдельной тестовой базе**, а не на рабочей: `restore_db.sh` стирает таблицы целевой базы.
+
+```bash
+cd /opt/crm-bizz
+
+# 1. Снять свежий бэкап (БД из .env.prod).
+COMPOSE_FILE=docker-compose.prod.yml ENV_FILE=.env.prod ./scripts/backup_db.sh
+
+# 2. Найти файл и убедиться, что он непустой.
+ls -la backups/ | tail -3
+
+# 3. Создать тестовую базу (на том же сервере PostgreSQL).
+docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T db \
+  psql -U "$POSTGRES_USER" -d postgres -c 'CREATE DATABASE crm_restore_test;'
+
+# 4. Восстановить в тестовую базу. Скрипт попросит ввести имя базы для подтверждения.
+POSTGRES_DB=crm_restore_test COMPOSE_FILE=docker-compose.prod.yml ENV_FILE=.env.prod \
+  ./scripts/restore_db.sh backups/crm_backup_YYYY-MM-DD_HH-MM.dump
+
+# 5. Сверить счётчики: в тестовой базе должны совпасть с рабочей.
+for db in "$POSTGRES_DB" crm_restore_test; do
+  docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T db \
+    psql -U "$POSTGRES_USER" -d "$db" -t -A -c \
+    "SELECT 'businesses', count(*) FROM businesses UNION ALL SELECT 'clients', count(*) FROM clients UNION ALL SELECT 'invoices', count(*) FROM invoices;"
+done
+
+# 6. Удалить тестовую базу.
+docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T db \
+  psql -U "$POSTGRES_USER" -d postgres -c 'DROP DATABASE crm_restore_test;'
+```
+
+Что считается успехом: `restore_db.sh` завершился с `Restore finished.`, а счётчики `businesses`, `clients`, `invoices` в обеих базах совпадают.
+
+> **Ограничение проверки.** Сверка проводилась на dev-данных, где в `invoices` 0 записей, поэтому восстановление счетов **не подтверждено**. Перед деплоем повторите шаги 1–6 на базе, где есть оплаченные счета, и убедитесь, что `invoices` и `invoices.commission_amount` восстанавливаются.
+
+Если `restore_db.sh` выводит `not a custom-format pg_dump file`, файл повреждён или это не дамп `backup_db.sh`. Восстанавливать такой файл нельзя: база не тронута, и это правильно.
 
 ## 11. Откат
 
