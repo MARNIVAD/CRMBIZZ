@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Caption, Cell, List, Section, Text, Title } from '@telegram-apps/telegram-ui'
+import { authHeaders } from '../lib/api'
 import { PromoRedeem } from './PromoRedeem'
 
 // Same shape as the backend's GET /api/v1/returns/stats (only the fields shown here).
@@ -37,7 +38,7 @@ export function StatsDashboard() {
     const controller = new AbortController()
 
     fetch(STATS_URL, {
-      headers: { Accept: 'application/json', 'X-Debug-Telegram-Id': '123456789' },
+      headers: { Accept: 'application/json', ...authHeaders() },
       signal: controller.signal,
     })
       .then(async (res) => {

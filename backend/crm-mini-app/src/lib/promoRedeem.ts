@@ -1,6 +1,6 @@
+import { authHeaders } from './api'
 // Client side of POST /api/v1/promos/redeem. Maps every backend answer to a result the widget can show.
 const REDEEM_URL = 'http://localhost:8000/api/v1/promos/redeem'
-const DEBUG_TELEGRAM_ID = '123456789' // dev only: the backend accepts this header only with AUTH_STUB_ENABLED
 
 export const PROMO_CODE_LENGTH = 4
 
@@ -32,7 +32,7 @@ export async function redeemPromo(code: string, signal?: AbortSignal): Promise<R
       headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json',
-        'X-Debug-Telegram-Id': DEBUG_TELEGRAM_ID,
+        ...authHeaders(),
       },
       body: JSON.stringify({ promo_code: normalizeCode(code) }),
       signal,

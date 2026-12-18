@@ -19,9 +19,12 @@ ADMIN_HEADERS = {"X-Debug-Telegram-Id": "999"}  # TELEGRAM_ADMIN_ID in conftest.
 
 
 def test_referral_link_has_bot_username_and_business_id() -> None:
+    from app.core.config import settings
+
     business_id = uuid.uuid4()
     link = referral_link(business_id)
-    assert link == f"https://t.me/YourBot?start=b_{business_id}"
+    # The username comes from settings (it differs per environment), so the test compares against settings, not a literal.
+    assert link == f"https://t.me/{settings.TELEGRAM_BOT_USERNAME}?start=b_{business_id}"
 
 
 def test_qr_svg_is_an_svg_document() -> None:

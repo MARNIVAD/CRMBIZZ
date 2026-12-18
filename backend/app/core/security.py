@@ -28,7 +28,7 @@ class TelegramUser:
     language_code: str | None = None
 
 
-def validate_init_data(init_data: str, bot_token: str, max_age: int = 86400) -> TelegramUser:
+def validate_init_data(init_data: str, bot_token: str, max_age: int = 3600) -> TelegramUser:
     """Verify Telegram ``initData`` signature and freshness, return the user.
 
     Raises:

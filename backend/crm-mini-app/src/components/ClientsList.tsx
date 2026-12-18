@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button, Caption, Cell, List, Section, Text, Title } from '@telegram-apps/telegram-ui'
+import { authHeaders } from '../lib/api'
 
 // Same shape as the backend's GET /api/v1/clients (only the fields shown here).
 type ClientStatus = 'active' | 'churned' | 'vip'
@@ -70,7 +71,7 @@ export function ClientsList() {
     const controller = new AbortController()
 
     fetch(clientsUrl(offset), {
-      headers: { Accept: 'application/json', 'X-Debug-Telegram-Id': '123456789' },
+      headers: { Accept: 'application/json', ...authHeaders() },
       signal: controller.signal,
     })
       .then(async (res) => {

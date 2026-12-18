@@ -1,8 +1,21 @@
-// Thin client for the CRM backend. Dev auth: the backend accepts X-Debug-Telegram-Id only when
-// AUTH_STUB_ENABLED=true; in production this must become the signed X-Telegram-Init-Data header
-// (the backend has no Bearer-token auth).
+// Thin client for the CRM backend.
+// Auth: inside Telegram the signed initData goes in X-Telegram-Init-Data (the backend verifies its signature).
+// Outside Telegram (local development in a browser) there is no initData, so the dev header X-Debug-Telegram-Id
+// is sent instead. The backend accepts that header only when AUTH_STUB_ENABLED=true, which is never true in production.
 const API_BASE = 'http://localhost:8000/api/v1'
-const DEBUG_TELEGRAM_ID = '123456789'
+const DEBUG_TELEGRAM_ID = '622855692'
+
+// The signed initData of the running Mini App, or '' outside Telegram.
+export function telegramInitData(): string {
+  return window.Telegram?.WebApp?.initData ?? ''
+}
+
+// The auth header(s) for a request made outside apiRequest (the components that stream their own fetch).
+// Same rule as apiRequest: initData inside Telegram, otherwise the dev header.
+export function authHeaders(): Record<string, string> {
+  const initData = telegramInitData()
+  return initData !== '' ? { 'X-Telegram-Init-Data': initData } : { 'X-Debug-Telegram-Id': DEBUG_TELEGRAM_ID }
+}
 
 export type CampaignStatus = 'draft' | 'scheduled' | 'sending' | 'completed' | 'failed'
 
@@ -66,10 +79,11 @@ export async function apiRequest<T>(
   path: string,
   init: { method?: string; body?: unknown; signal?: AbortSignal; asTelegramId?: string } = {},
 ): Promise<T> {
-  const headers: Record<string, string> = {
-    Accept: 'application/json',
-    'X-Debug-Telegram-Id': init.asTelegramId ?? DEBUG_TELEGRAM_ID,
-  }
+  // An explicit `asTelegramId` (the admin panel acting as the platform admin) always wins over initData.
+  const headers: Record<string, string> =
+    init.asTelegramId !== undefined
+      ? { Accept: 'application/json', 'X-Debug-Telegram-Id': init.asTelegramId }
+      : { Accept: 'application/json', ...authHeaders() }
   if (init.body !== undefined) headers['Content-Type'] = 'application/json'
 
   let res: Response

@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     TELEGRAM_BOT_USERNAME: str = "YourBot"
     TELEGRAM_ADMIN_ID: int = 0
     SECRET_KEY: str = _DEFAULT_SECRET_KEY
-    TELEGRAM_INIT_DATA_MAX_AGE: int = 86400  # seconds
+    TELEGRAM_INIT_DATA_MAX_AGE: int = 3600  # seconds: initData older than this is refused (replay protection)
     TELEGRAM_API_BASE_URL: str = "https://api.telegram.org"  # overridable for tests / a local Bot API server
     TELEGRAM_SEND_TIMEOUT: float = 10.0  # seconds per sendMessage request
     TELEGRAM_SEND_DELAY: float = 0.05  # pause between messages: Telegram allows ~30 messages/s per bot
