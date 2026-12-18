@@ -185,29 +185,48 @@ async def register_via_qr(
 ) -> tuple[Client, Business, bool]:
     """Register (or refresh) a customer who scanned a business QR code. Public flow.
 
-    Returns ``(client, business, is_new)``. Clients are deduplicated by
-    ``(business_id, telegram_id)``; a new one gets ``source='qr_registration'`` and its own
-    ``promo_code``. An existing one only has its name and ``updated_at`` refreshed (this path
-    is allowed even when the tariff limit is reached: nobody new is added).
-
-    Concurrency: creation takes a row lock on the business and re-checks under it, so parallel
-    scans by the same person produce exactly one client (the partial unique index on
-    ``(business_id, telegram_id)`` is the final guard).
-
-    Raises:
+    Returns ``(client, business, is_new)``. Raises:
         BusinessNotFound: unknown token or deactivated business (same answer: nothing is leaked).
-        QrRegistrationClosed: tariff client limit reached.
-        ClientAlreadyExists: telegram_id taken by another client of this business (409).
+        QrRegistrationClosed / ClientAlreadyExists: see ``register_telegram_client``.
     """
     business = await db.scalar(select(Business).where(Business.qr_token == qr_token))
     if business is None or not business.is_active:
         raise BusinessNotFound()
+    client, is_new = await register_telegram_client(
+        db, business, telegram_id=telegram_id, first_name=first_name, last_name=last_name
+    )
+    return client, business, is_new
 
+
+async def register_telegram_client(
+    db: AsyncSession,
+    business: Business,
+    *,
+    telegram_id: int,
+    first_name: str,
+    last_name: str | None,
+) -> tuple[Client, bool]:
+    """Find or create the client of ``business`` for a Telegram account. Shared by the QR flow and the bot.
+
+    Clients are deduplicated by ``(business_id, telegram_id)``; a new one gets ``source='qr_registration'``
+    and its own ``promo_code``. An existing one only has its name and ``updated_at`` refreshed (allowed even
+    when the tariff limit is reached: nobody new is added).
+
+    Concurrency: creation takes a row lock on the business and re-checks under it, so parallel requests by
+    the same person produce exactly one client (the partial unique index on ``(business_id, telegram_id)``
+    is the final guard).
+
+    Returns ``(client, is_new)``.
+
+    Raises:
+        QrRegistrationClosed: tariff client limit reached.
+        ClientAlreadyExists: telegram_id taken by another client of this business (409).
+    """
     client = await _find_by_telegram_id(db, business.id, telegram_id)
     if client is not None:
         _refresh_profile(client, first_name, last_name)
         await db.flush()
-        return client, business, False
+        return client, False
 
     # Serialise creations per business, then look again: a concurrent request may have won.
     await db.execute(select(Business.id).where(Business.id == business.id).with_for_update())
@@ -215,7 +234,7 @@ async def register_via_qr(
     if client is not None:
         _refresh_profile(client, first_name, last_name)
         await db.flush()
-        return client, business, False
+        return client, False
 
     if await count_clients(db, business.id) >= TARIFF_CLIENT_LIMITS[effective_tariff(business)]:
         raise QrRegistrationClosed()
@@ -226,7 +245,7 @@ async def register_via_qr(
         {"telegram_id": telegram_id, "first_name": first_name, "last_name": last_name},
         source=ClientSource.QR_REGISTRATION.value,
     )
-    return client, business, True
+    return client, True
 
 
 async def delete_client(db: AsyncSession, business_id: uuid.UUID, client_id: uuid.UUID) -> None:
