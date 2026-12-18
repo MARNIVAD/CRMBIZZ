@@ -53,12 +53,28 @@ if [ "$CONFIRM" != "$DB_NAME" ]; then
   exit 1
 fi
 
-# Refuse a file that is not a custom-format dump, before touching the database.
-# pg_restore --list reads the table of contents only; it changes nothing.
-if ! docker compose -f "$COMPOSE_FILE" cp "$BACKUP_FILE" "db:$CONTAINER_DUMP" >/dev/null 2>&1 \
-   || ! docker compose -f "$COMPOSE_FILE" exec -T db pg_restore --list "$CONTAINER_DUMP" >/dev/null 2>&1; then
+# Check 1: the file must exist and be non-empty (a 0-byte dump is never a backup).
+if [ ! -s "$BACKUP_FILE" ]; then
+  log "ERROR: $BACKUP_FILE is empty or missing; refusing to restore"
+  exit 1
+fi
+
+# Check 2: the file must be a custom-format dump. pg_restore --list reads only the table of contents and
+# changes nothing. It runs on the HOST with the file as an argument (not on stdin, not in the container):
+# on the host it reads the dump fine, and a wrong file fails here, before the database is touched.
+if ! pg_restore --list "$BACKUP_FILE" >/dev/null 2>&1; then
+  log "ERROR: $BACKUP_FILE is not a custom-format pg_dump file"
+  exit 1
+fi
+
+# Copy the dump into the db container. docker compose cp must succeed and the file must be there.
+if ! docker compose -f "$COMPOSE_FILE" cp "$BACKUP_FILE" "db:$CONTAINER_DUMP" >/dev/null; then
+  log "ERROR: could not copy the dump into the db container"
+  exit 1
+fi
+if ! docker compose -f "$COMPOSE_FILE" exec -T db test -s "$CONTAINER_DUMP"; then
+  log "ERROR: the dump is missing or empty inside the db container"
   docker compose -f "$COMPOSE_FILE" exec -T db rm -f "$CONTAINER_DUMP" >/dev/null 2>&1 || true
-  log "ERROR: $BACKUP_FILE is not a valid custom-format backup for this server"
   exit 1
 fi
 
