@@ -42,6 +42,8 @@ class Settings(BaseSettings):
 
     # --- Telegram / security ----------------------------------------------
     TELEGRAM_BOT_TOKEN: str = "your_bot_token"
+    # Username of the bot without "@": builds the business referral link https://t.me/<username>?start=b_<id>.
+    TELEGRAM_BOT_USERNAME: str = "YourBot"
     TELEGRAM_ADMIN_ID: int = 0
     SECRET_KEY: str = _DEFAULT_SECRET_KEY
     TELEGRAM_INIT_DATA_MAX_AGE: int = 86400  # seconds

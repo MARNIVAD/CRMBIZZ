@@ -2,6 +2,7 @@
 
 from app.models.base import Base
 from app.models.business import Business, Tariff
+from app.models.click_tracking import ClickSource, ClickTracking
 from app.models.campaign import Campaign, CampaignStatus
 from app.models.client import Client, ClientStatus
 from app.models.invoice import Invoice, InvoiceStatus, Provider
@@ -16,6 +17,8 @@ __all__ = [
     "Base",
     "Business",
     "Tariff",
+    "ClickSource",
+    "ClickTracking",
     "Campaign",
     "CampaignStatus",
     "Client",

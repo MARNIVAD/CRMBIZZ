@@ -14,6 +14,7 @@ from app.api.v1.endpoints import (
     payments,
     promos,
     qr,
+    referral_links,
     referrals,
     returns,
     stats,
@@ -31,6 +32,7 @@ api_router.include_router(campaigns.router)
 api_router.include_router(promos.router)
 api_router.include_router(message_logs.router)
 api_router.include_router(referrals.router)
+api_router.include_router(referral_links.router)
 api_router.include_router(stats.router)
 api_router.include_router(payments.router)
 api_router.include_router(payments.webhooks_router)
