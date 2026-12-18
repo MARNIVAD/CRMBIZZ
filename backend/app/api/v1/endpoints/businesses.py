@@ -21,12 +21,12 @@ router = APIRouter(prefix="/businesses", tags=["businesses"])
 async def create_business(payload: BusinessCreate, db: DbSession, telegram_id: OptionalTelegramId) -> Business:
     """Create the caller's business and generate its referral code.
 
-    Owner = authenticated Telegram user; the body's ``owner_telegram_id`` is honoured only
-    when no auth header is given (dev stub).
+    The owner is always the authenticated Telegram user (valid initData, or the dev header when the stub is on).
+    Nothing in the body can choose the owner. Without any authentication the answer is 401.
     """
-    owner_id = telegram_id if telegram_id is not None else payload.owner_telegram_id
-    if owner_id is None:
-        raise InvalidTelegramAuth("Missing Telegram authentication")
+    if telegram_id is None:
+        raise InvalidTelegramAuth("Authentication required")
+    owner_id = telegram_id
 
     if settings.TELEGRAM_ADMIN_ID > 0 and owner_id == settings.TELEGRAM_ADMIN_ID:
         raise RoleChangeNotAllowed("The platform admin account cannot own a business")

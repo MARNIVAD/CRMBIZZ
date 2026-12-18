@@ -20,17 +20,10 @@ def _validate_timezone(value: str) -> str:
 
 
 class BusinessCreate(BaseModel):
-    """Payload for creating a business.
-
-    ``owner_telegram_id`` is a stub until Telegram auth is wired in; later it
-    will come from the validated initData and be removed from the body.
-    """
+    """Payload for creating a business. The owner is the authenticated Telegram user, never a body field."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    owner_telegram_id: int | None = Field(
-        default=None, gt=0, description="Used only when AUTH_STUB_ENABLED and no Telegram auth header is sent"
-    )
     name: str = Field(min_length=1, max_length=100)
     timezone: str = Field(default="UTC", max_length=50)
     referral_code: str | None = Field(
