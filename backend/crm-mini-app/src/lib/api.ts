@@ -1,8 +1,9 @@
+import { API_BASE } from './config'
+
 // Thin client for the CRM backend.
 // Auth: inside Telegram the signed initData goes in X-Telegram-Init-Data (the backend verifies its signature).
 // Outside Telegram (local development in a browser) there is no initData, so the dev header X-Debug-Telegram-Id
 // is sent instead. The backend accepts that header only when AUTH_STUB_ENABLED=true, which is never true in production.
-const API_BASE = 'http://localhost:8000/api/v1'
 const DEBUG_TELEGRAM_ID = '622855692'
 
 // The signed initData of the running Mini App, or '' outside Telegram.

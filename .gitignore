@@ -6,3 +6,13 @@ node_modules/
 *.sql
 .DS_Store
 venv/
+
+# Production secrets and data (never commit)
+.env.prod
+.env.*.local
+
+# Backups and build output
+backups/
+*.dump
+*.partial
+dist/

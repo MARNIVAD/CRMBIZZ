@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Caption, Cell, List, Section, Text, Title } from '@telegram-apps/telegram-ui'
 import { authHeaders } from '../lib/api'
 import { PromoRedeem } from './PromoRedeem'
+import { API_BASE } from '../lib/config'
 
 // Same shape as the backend's GET /api/v1/returns/stats (only the fields shown here).
 interface ReturnsBySource {
@@ -16,7 +17,7 @@ interface ReturnStats {
   returns_by_source: ReturnsBySource
 }
 
-const STATS_URL = 'http://localhost:8000/api/v1/returns/stats?period=30d'
+const STATS_URL = `${API_BASE}/returns/stats?period=30d`
 const LOAD_ERROR = 'Ошибка загрузки'
 
 const SOURCE_LABELS: Record<keyof ReturnsBySource, string> = {

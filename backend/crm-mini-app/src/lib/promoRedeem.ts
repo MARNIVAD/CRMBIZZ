@@ -1,6 +1,7 @@
 import { authHeaders } from './api'
+import { API_BASE } from './config'
 // Client side of POST /api/v1/promos/redeem. Maps every backend answer to a result the widget can show.
-const REDEEM_URL = 'http://localhost:8000/api/v1/promos/redeem'
+const REDEEM_URL = `${API_BASE}/promos/redeem`
 
 export const PROMO_CODE_LENGTH = 4
 

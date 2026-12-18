@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Button, Caption, Cell, List, Section, Text, Title } from '@telegram-apps/telegram-ui'
 import { authHeaders } from '../lib/api'
+import { API_BASE } from '../lib/config'
 
 // Same shape as the backend's GET /api/v1/clients (only the fields shown here).
 type ClientStatus = 'active' | 'churned' | 'vip'
@@ -33,7 +34,7 @@ const STATUS_BADGES: Record<ClientStatus, { label: string; color: string }> = {
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC' })
 
 function clientsUrl(offset: number): string {
-  return `http://localhost:8000/api/v1/clients?limit=${PAGE_SIZE}&offset=${offset}`
+  return `${API_BASE}/clients?limit=${PAGE_SIZE}&offset=${offset}`
 }
 
 function fullName(client: Client): string {

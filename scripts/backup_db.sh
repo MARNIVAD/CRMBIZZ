@@ -11,8 +11,9 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-COMPOSE_FILE="$REPO_DIR/backend/docker-compose.yml"
-ENV_FILE="$REPO_DIR/backend/.env"
+# Dev stack by default. Production (cron on the VPS): COMPOSE_FILE=docker-compose.prod.yml ENV_FILE=.env.prod
+COMPOSE_FILE="${COMPOSE_FILE:-$REPO_DIR/backend/docker-compose.yml}"
+ENV_FILE="${ENV_FILE:-$REPO_DIR/backend/.env}"
 BACKUP_DIR="${BACKUP_DIR:-$REPO_DIR/backups}"
 RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-7}"
 
