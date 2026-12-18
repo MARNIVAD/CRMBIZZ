@@ -1,13 +1,14 @@
 """Client endpoints."""
 
-from __future__ import annotations
 
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, File, Query, Response, UploadFile, status
+from fastapi import APIRouter, File, Query, Request, Response, UploadFile, status
 
 from app.api.v1.dependencies import BusinessOwnerUser, CurrentBusiness, DbSession
+from app.core.config import settings
+from app.core.limits import limiter
 from app.models.client import Client
 from app.schemas.client import ClientCreate, ClientResponse, ClientUpdate
 from app.schemas.common import Page
@@ -26,7 +27,9 @@ router = APIRouter(prefix="/clients", tags=["clients"])
         status.HTTP_422_UNPROCESSABLE_ENTITY: {"description": "Not UTF-8 / wrong header / too many rows"},
     },
 )
+@limiter.limit(lambda: settings.RATE_LIMIT_HEAVY)
 async def upload_sales_csv(
+    request: Request,
     owner: BusinessOwnerUser,
     business: CurrentBusiness,
     db: DbSession,

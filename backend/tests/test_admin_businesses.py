@@ -131,10 +131,12 @@ async def test_filter_and_ordering(http: httpx.AsyncClient) -> None:
     assert statuses == sorted(statuses, key=order.__getitem__)
 
 
+@needs_db
 async def test_unknown_status_is_rejected(http: httpx.AsyncClient) -> None:
     assert (await http.get(f"{API}/admin/businesses?status=bogus", headers=ADMIN_HEADERS)).status_code == 422
 
 
+@needs_db
 async def test_non_admin_gets_403(http: httpx.AsyncClient) -> None:
     owner = await make_owner(http)
     assert (await http.get(f"{API}/admin/businesses", headers=owner)).status_code == 403

@@ -1,11 +1,12 @@
 """Referral link and QR code of a business, plus the public click tracking endpoint."""
 
-from __future__ import annotations
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Request, status
 
 from app.api.v1.dependencies import CurrentBusiness, DbSession
+from app.core.config import settings
 from app.core.exceptions import BusinessNotFound
+from app.core.limits import limiter
 from app.schemas.referral_links import ClickIn, ClickOut, LinkStatsOut, ReferralLinkOut
 from app.services import referral_links
 
@@ -36,7 +37,8 @@ async def my_referral_link(business: CurrentBusiness, db: DbSession) -> Referral
     status_code=status.HTTP_201_CREATED,
     responses={status.HTTP_404_NOT_FOUND: {"description": "Business not found or inactive"}},
 )
-async def track_click(payload: ClickIn, db: DbSession) -> ClickOut:
+@limiter.limit(lambda: settings.RATE_LIMIT_PUBLIC)
+async def track_click(request: Request, payload: ClickIn, db: DbSession) -> ClickOut:
     """Count a visit to a business' link or QR code. Public: the caller is an anonymous customer."""
     if not await referral_links.record_click(db, payload.business_id, payload.source):
         raise BusinessNotFound()

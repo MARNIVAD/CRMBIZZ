@@ -53,7 +53,9 @@ class Settings(BaseSettings):
     # Allows ``X-Debug-Telegram-Id`` header instead of real initData. NEVER in production.
     AUTH_STUB_ENABLED: bool = True
 
-    CORS_ORIGINS: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["*"])
+    # Browser origins allowed to call the API (comma-separated or JSON list). Dev default: the Vite dev server.
+    # Production: replace the placeholder with the real Mini App domain.
+    CORS_ORIGINS: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["http://localhost:5173"])
 
     # --- Static files ------------------------------------------------------
     STATIC_DIR: Path = _DEFAULT_STATIC_DIR
@@ -75,6 +77,18 @@ class Settings(BaseSettings):
     CRYPTOMUS_API_KEY: str = ""
     CRYPTOMUS_MERCHANT_ID: str = ""
     TELEGRAM_STARS_SIGNED_HASH_SECRET: str = ""
+
+    # --- Rate limiting (slowapi; "N/minute" per key) -----------------------
+    RATE_LIMIT_DEFAULT: str = "100/minute"  # every endpoint without its own limit, per IP
+    RATE_LIMIT_AUTH: str = "10/minute"  # account creation and other sign-in-like actions, per IP
+    RATE_LIMIT_PUBLIC: str = "30/minute"  # anonymous endpoints (POST /track/click), per IP
+    RATE_LIMIT_HEAVY: str = "5/minute"  # heavy uploads (sales CSV), per user
+    # Set to false in tests or behind a proxy that already limits requests.
+    RATE_LIMIT_ENABLED: bool = True
+
+    # --- Request size ------------------------------------------------------
+    MAX_BODY_BYTES: int = 10 * 1024 * 1024  # 10 MB for ordinary requests
+    MAX_UPLOAD_BYTES: int = 50 * 1024 * 1024  # 50 MB for file uploads (screenshots, CSV)
 
     # --- Referral program --------------------------------------------------
     REFERRAL_REWARD_PERCENT: float = 20.0

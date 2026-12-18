@@ -1,11 +1,11 @@
 """Telegram Mini App authentication (STUB: validates initData, issues no session/JWT yet)."""
 
-from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
 from app.core.config import settings
+from app.core.limits import limiter
 from app.core.security import validate_init_data
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -27,7 +27,8 @@ class TelegramAuthResponse(BaseModel):
 
 
 @router.post("/telegram", response_model=TelegramAuthResponse)
-async def telegram_auth(payload: TelegramAuthRequest) -> TelegramAuthResponse:
+@limiter.limit(lambda: settings.RATE_LIMIT_AUTH)
+async def telegram_auth(request: Request, payload: TelegramAuthRequest) -> TelegramAuthResponse:
     """Validate initData and echo the identity. Clients then send initData in ``X-Telegram-Init-Data``."""
     user = validate_init_data(payload.init_data, settings.TELEGRAM_BOT_TOKEN, settings.TELEGRAM_INIT_DATA_MAX_AGE)
     return TelegramAuthResponse(

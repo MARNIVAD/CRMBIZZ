@@ -1,13 +1,13 @@
 """Business endpoints."""
 
-from __future__ import annotations
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Request, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.api.v1.dependencies import CurrentBusiness, DbSession, OptionalTelegramId
 from app.core.config import settings
+from app.core.limits import limiter
 from app.core.exceptions import BusinessAlreadyExists, InvalidTelegramAuth, RoleChangeNotAllowed
 from app.models.business import Business
 from app.models.user import User, UserRole
@@ -18,7 +18,10 @@ router = APIRouter(prefix="/businesses", tags=["businesses"])
 
 
 @router.post("", response_model=BusinessResponse, status_code=status.HTTP_201_CREATED)
-async def create_business(payload: BusinessCreate, db: DbSession, telegram_id: OptionalTelegramId) -> Business:
+@limiter.limit(lambda: settings.RATE_LIMIT_AUTH)
+async def create_business(
+    request: Request, payload: BusinessCreate, db: DbSession, telegram_id: OptionalTelegramId
+) -> Business:
     """Create the caller's business and generate its referral code.
 
     The owner is always the authenticated Telegram user (valid initData, or the dev header when the stub is on).

@@ -11,13 +11,17 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 from sqlalchemy import text
+from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.api.v1.router import api_router
 from app.billing.qr_generator import qr_directory
 from app.core.config import settings
 from app.core.database import engine
 from app.core.exceptions import AppException
+from app.core.limits import limiter, retry_after_message
 
 logging.basicConfig(level=settings.LOG_LEVEL.upper(), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -40,16 +44,68 @@ app = FastAPI(
     openapi_url=None if settings.is_production else "/openapi.json",
 )
 
-# NB: browsers reject credentials together with a wildcard origin, so credentials are
-# only enabled when explicit origins are configured.
+# CORS whitelist: only the configured origins (ALLOWED_ORIGINS / CORS_ORIGINS). Credentials are never sent
+# with a wildcard, because browsers refuse that combination.
 _wildcard_origins = "*" in settings.CORS_ORIGINS
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
     allow_credentials=not _wildcard_origins,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "X-Telegram-Init-Data", "X-Debug-Telegram-Id"],
 )
+
+# Security headers on every response.
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Content-Security-Policy": "default-src 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'",
+}
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):  # type: ignore[no-untyped-def]
+        response = await call_next(request)
+        for name, value in SECURITY_HEADERS.items():
+            response.headers.setdefault(name, value)
+        return response
+
+
+# Request size: 50 MB for the two upload endpoints, 10 MB for everything else (checked on Content-Length).
+_UPLOAD_PATHS = ("/payments/upload_screenshot", "/clients/upload-sales-csv")
+
+
+class BodySizeLimitMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):  # type: ignore[no-untyped-def]
+        length = request.headers.get("content-length")
+        if length is not None and length.isdigit():
+            is_upload = request.url.path.endswith(_UPLOAD_PATHS)
+            limit = settings.MAX_UPLOAD_BYTES if is_upload else settings.MAX_BODY_BYTES
+            if int(length) > limit:
+                return JSONResponse(
+                    status_code=413,
+                    content={"success": False, "code": "payload_too_large", "detail": "Слишком большой запрос"},
+                )
+        return await call_next(request)
+
+
+async def _rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
+    """429 with Retry-After (seconds until the window resets) and a Russian message, in the API error format."""
+    granularity = getattr(exc.limit.limit, "granularity", None)
+    window = int(granularity.seconds) if granularity is not None else 60
+    return JSONResponse(
+        status_code=429,
+        headers={"Retry-After": str(window)},
+        content={"success": False, "code": "rate_limited", "detail": retry_after_message(window)},
+    )
+
+
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_handler)
+app.add_middleware(SlowAPIMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(BodySizeLimitMiddleware)
 
 
 @app.exception_handler(AppException)
