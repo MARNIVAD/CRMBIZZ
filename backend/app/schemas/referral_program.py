@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+import uuid
+from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -28,6 +30,15 @@ class ReferralCodeClaim(BaseModel):
         return code
 
 
+class ReferredPeriodOut(BaseModel):
+    """One referred business and how much of its 12-month commission period is left."""
+
+    business_id: uuid.UUID
+    registered_at: datetime
+    # Months left; 0 or negative means the referral no longer earns commission for this business.
+    months_remaining: int
+
+
 class ReferralOverview(BaseModel):
     """What the referral screen shows.
 
@@ -42,3 +53,5 @@ class ReferralOverview(BaseModel):
     balance: float
     registrations: int
     paid_subscriptions: int
+    # One entry per referred business (sorted by registration date).
+    referred: list[ReferredPeriodOut] = Field(default_factory=list)

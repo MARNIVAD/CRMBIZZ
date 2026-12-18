@@ -7,9 +7,11 @@ import { CampaignForm } from './components/CampaignForm'
 import { CampaignsList } from './components/CampaignsList'
 import { ClientsList } from './components/ClientsList'
 import { MessageLogs } from './components/MessageLogs'
+import { RegisterBusiness } from './components/RegisterBusiness'
 import { Referral } from './components/Referral'
 import { StatsDashboard } from './components/StatsDashboard'
 import { probeIsAdmin } from './lib/admin'
+import { fetchMyBusiness } from './lib/business'
 import { navigate, usePath } from './lib/router'
 
 const CAMPAIGN_DETAILS = /^\/campaigns\/([0-9a-f-]{36})$/i
@@ -26,12 +28,46 @@ function useIsAdmin(): boolean {
   return isAdmin
 }
 
-function Screen({ path, isAdmin }: { path: string; isAdmin: boolean }) {
+// Whether the caller has a business yet: null while the check runs, then true/false (404 = no business).
+// It is checked again on every route change, so the home screen sees a business created on /register.
+function useHasBusiness(path: string): boolean | null {
+  const [hasBusiness, setHasBusiness] = useState<boolean | null>(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchMyBusiness(controller.signal)
+      .then((business) => setHasBusiness(business !== null))
+      .catch(() => {
+        if (!controller.signal.aborted) setHasBusiness(false)
+      })
+    return () => controller.abort()
+  }, [path])
+  return hasBusiness
+}
+
+function Screen({ path, isAdmin, hasBusiness }: { path: string; isAdmin: boolean; hasBusiness: boolean | null }) {
+  // Screens that do not need a business: registration itself and the platform admin panel.
+  if (path === '/register') return <RegisterBusiness />
+  if (path === '/admin') return <AdminPanel />
+  // Until the business check answers, the home screen stays empty (no flicker of links the user cannot use).
+  if (hasBusiness === null) return null
+  if (!hasBusiness) {
+    return (
+      <nav style={{ display: 'flex', gap: 16, padding: '16px' }}>
+        <button type="button" onClick={() => navigate('/register')} style={linkStyle}>
+          Регистрация →
+        </button>
+        {isAdmin && (
+          <button type="button" onClick={() => navigate('/admin')} style={linkStyle}>
+            Админка →
+          </button>
+        )}
+      </nav>
+    )
+  }
   if (path === '/campaigns') return <CampaignsList />
   if (path === '/campaigns/new') return <CampaignForm />
   if (path === '/journal') return <MessageLogs />
   if (path === '/referral') return <Referral />
-  if (path === '/admin') return <AdminPanel />
   const details = CAMPAIGN_DETAILS.exec(path)
   if (details !== null) return <CampaignDetails id={details[1]} />
   return (
@@ -61,9 +97,10 @@ function Screen({ path, isAdmin }: { path: string; isAdmin: boolean }) {
 function App() {
   const path = usePath()
   const isAdmin = useIsAdmin()
+  const hasBusiness = useHasBusiness(path)
   return (
     <AppRoot>
-      <Screen path={path} isAdmin={isAdmin} />
+      <Screen path={path} isAdmin={isAdmin} hasBusiness={hasBusiness} />
     </AppRoot>
   )
 }

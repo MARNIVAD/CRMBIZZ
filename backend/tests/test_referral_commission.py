@@ -11,7 +11,8 @@ import httpx
 import pytest
 
 from app.models.invoice import InvoiceStatus, Provider
-from app.services.referral_commission import commission_for
+from app.services.referral_commission import commission_for, months_since
+from app.services.referral_stats import months_remaining
 from tests.promo_helpers import API, make_owner, needs_db
 
 ADMIN_HEADERS = {"X-Debug-Telegram-Id": "999"}  # TELEGRAM_ADMIN_ID in conftest.py
@@ -26,6 +27,24 @@ def test_commission_is_rounded_half_up_to_kopecks() -> None:
     # 20% of 0.07 is 0.014 -> 0.01; 20% of 0.13 is 0.026 -> 0.03
     assert commission_for(Decimal("0.07"), 20) == Decimal("0.01")
     assert commission_for(Decimal("0.13"), 20) == Decimal("0.03")
+
+
+def test_months_since_counts_a_month_as_30_days() -> None:
+    from datetime import datetime, timedelta, timezone
+
+    now = datetime(2026, 12, 18, tzinfo=timezone.utc)
+    assert months_since(now - timedelta(days=330), now) == pytest.approx(11.0)
+    assert months_since(now - timedelta(days=390), now) == pytest.approx(13.0)
+
+
+def test_months_remaining_is_rounded_up_and_can_go_negative() -> None:
+    from datetime import datetime, timedelta, timezone
+
+    now = datetime(2026, 12, 18, tzinfo=timezone.utc)
+    assert months_remaining(now - timedelta(days=330), now) == 1  # 11 months passed
+    assert months_remaining(now - timedelta(days=355), now) == 1  # 11.8 months passed: last partial month
+    assert months_remaining(now - timedelta(days=360), now) == 0  # 12 months passed: period is over
+    assert months_remaining(now - timedelta(days=390), now) == -1  # 13 months passed
 
 
 @pytest.fixture
@@ -142,3 +161,64 @@ async def test_commission_is_not_recalculated_on_second_call(http: httpx.AsyncCl
         await session.commit()
         stored = await session.get(Invoice, invoice_id)
     assert again == Decimal("200.00") and stored is not None and stored.commission_amount == Decimal("200.00")
+
+
+async def _backdate_business(business_id: str, days: int) -> None:
+    """Set the business' ``created_at`` to ``days`` ago (direct SQL, as the commission rule reads it)."""
+    from datetime import datetime, timedelta, timezone
+
+    from sqlalchemy import text
+
+    from app.core.database import async_session_factory
+
+    async with async_session_factory() as session:
+        await session.execute(
+            text("UPDATE businesses SET created_at = :created_at WHERE id = :id"),
+            {"created_at": datetime.now(timezone.utc) - timedelta(days=days), "id": uuid.UUID(business_id)},
+        )
+        await session.commit()
+
+
+@needs_db
+async def test_no_commission_after_12_months(http: httpx.AsyncClient, caplog: pytest.LogCaptureFixture) -> None:
+    from app.core.database import async_session_factory
+    from app.models.invoice import Invoice
+
+    invoice_id, _, referred_id = await _referred_invoice(http, "1000.00")
+    await _backdate_business(referred_id, days=13 * 30)
+
+    assert (await _approve(http, invoice_id)).status_code == 200
+
+    async with async_session_factory() as session:
+        stored = await session.get(Invoice, invoice_id)
+    assert stored is not None and stored.commission_amount is None
+    assert "Referral commission skipped: 13.0 months passed" in caplog.text
+
+
+@needs_db
+async def test_commission_is_paid_at_11_months(http: httpx.AsyncClient) -> None:
+    from app.core.database import async_session_factory
+    from app.models.invoice import Invoice
+
+    invoice_id, referrer, referred_id = await _referred_invoice(http, "1000.00")
+    await _backdate_business(referred_id, days=11 * 30)
+
+    assert (await _approve(http, invoice_id)).status_code == 200
+
+    async with async_session_factory() as session:
+        stored = await session.get(Invoice, invoice_id)
+    assert stored is not None and stored.commission_amount == Decimal("200.00")
+
+    overview = (await http.get(f"{API}/referrals/me", headers=referrer)).json()
+    assert overview["balance"] == 200.0
+    assert overview["referred"][0]["business_id"] == referred_id
+    assert overview["referred"][0]["months_remaining"] == 1
+
+
+@needs_db
+async def test_referrals_me_shows_months_remaining_per_referral(http: httpx.AsyncClient) -> None:
+    _, referrer, referred_id = await _referred_invoice(http, "1000.00")
+    await _backdate_business(referred_id, days=13 * 30)
+
+    overview = (await http.get(f"{API}/referrals/me", headers=referrer)).json()
+    assert overview["referred"][0]["months_remaining"] == -1

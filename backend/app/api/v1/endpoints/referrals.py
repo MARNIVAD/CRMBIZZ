@@ -6,7 +6,7 @@ from fastapi import APIRouter, status
 
 from app.api.v1.dependencies import CurrentBusiness, DbSession
 from app.models.business import Business
-from app.schemas.referral_program import ReferralCodeClaim, ReferralOverview
+from app.schemas.referral_program import ReferralCodeClaim, ReferralOverview, ReferredPeriodOut
 from app.services import referral_service, referral_stats
 
 router = APIRouter(prefix="/referrals", tags=["referrals"])
@@ -17,12 +17,21 @@ FALLBACK_REFERRAL_CODE = "MARNIVAD"
 
 async def _overview(db: DbSession, business: Business) -> ReferralOverview:
     figures = await referral_stats.referral_figures(db, business.id)
+    periods = await referral_stats.referred_periods(db, business.id)
     return ReferralOverview(
         referral_code=business.referral_code or FALLBACK_REFERRAL_CODE,
         has_custom_code=bool(business.referral_code),
         balance=float(figures.balance),
         registrations=figures.registrations,
         paid_subscriptions=figures.paid_subscriptions,
+        referred=[
+            ReferredPeriodOut(
+                business_id=period.business_id,
+                registered_at=period.registered_at,
+                months_remaining=period.months_remaining,
+            )
+            for period in periods
+        ],
     )
 
 

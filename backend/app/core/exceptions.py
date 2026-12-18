@@ -94,7 +94,7 @@ class BusinessLimitExceeded(AppException):
 class InvalidReferralCode(AppException):
     status_code = 400
     code = "invalid_referral_code"
-    default_detail = "Referral code not found"
+    default_detail = "Промокод не найден"
 
 
 class ReferralCodeAlreadySet(AppException):

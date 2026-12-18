@@ -11,16 +11,20 @@ Sources:
 
 from __future__ import annotations
 
+import math
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.base import utcnow
 from app.models.business import Business
 from app.models.invoice import Invoice, InvoiceStatus
 from app.models.payout_request import PayoutRequest, PayoutStatus
+from app.services.referral_commission import COMMISSION_PERIOD_MONTHS, months_since
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,6 +33,33 @@ class ReferralFigures:
     paid_subscriptions: int
     earned: Decimal  # sum of commissions, two decimal places
     balance: Decimal  # earned minus approved/completed payouts
+
+
+@dataclass(frozen=True, slots=True)
+class ReferredPeriod:
+    business_id: uuid.UUID
+    registered_at: datetime
+    # Whole months of commission left for this referral. <= 0 means no commission is paid any more.
+    months_remaining: int
+
+
+def months_remaining(registered_at: datetime, now: datetime) -> int:
+    """Months left in the commission period, rounded up so a partial month still counts."""
+    return math.ceil(COMMISSION_PERIOD_MONTHS - months_since(registered_at, now))
+
+
+async def referred_periods(db: AsyncSession, business_id: uuid.UUID, now: datetime | None = None) -> list[ReferredPeriod]:
+    """Each business referred by ``business_id``, with the months left in its commission period."""
+    now = now or utcnow()
+    rows = await db.execute(
+        select(Business.id, Business.created_at)
+        .where(Business.referred_by_id == business_id)
+        .order_by(Business.created_at)
+    )
+    return [
+        ReferredPeriod(business_id=row_id, registered_at=created_at, months_remaining=months_remaining(created_at, now))
+        for row_id, created_at in rows.all()
+    ]
 
 
 async def referral_figures(db: AsyncSession, business_id: uuid.UUID) -> ReferralFigures:

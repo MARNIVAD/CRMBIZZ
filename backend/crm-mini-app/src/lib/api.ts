@@ -32,12 +32,20 @@ export interface CampaignSendResult {
 
 export class ApiError extends Error {
   status: number
+  // Machine code from the backend body (e.g. "invalid_referral_code"); undefined when the body has none.
+  code?: string
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code?: string) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.code = code
   }
+}
+
+function codeFromBody(body: unknown): string | undefined {
+  const code = (body as { code?: unknown } | null)?.code
+  return typeof code === 'string' ? code : undefined
 }
 
 // FastAPI answers {"detail": "text"} (domain errors) or {"detail": [{"msg": ...}]} (validation).
@@ -78,7 +86,7 @@ export async function apiRequest<T>(
   }
 
   const body: unknown = await res.json().catch(() => null)
-  if (!res.ok) throw new ApiError(messageFromBody(body, res.status), res.status)
+  if (!res.ok) throw new ApiError(messageFromBody(body, res.status), res.status, codeFromBody(body))
   return body as T
 }
 
