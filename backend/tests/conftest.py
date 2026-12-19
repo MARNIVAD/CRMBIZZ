@@ -45,3 +45,19 @@ if _TEST_DB:
     os.environ["TELEGRAM_ADMIN_ID"] = "999"
     # Tests make many requests from one client: keep the rate limiter out of the way (it has its own tests).
     os.environ["RATE_LIMIT_ENABLED"] = "false"
+
+
+import httpx  # noqa: E402  (after the environment is set above, the app reads it at import time)
+import pytest  # noqa: E402
+from collections.abc import AsyncIterator  # noqa: E402
+
+
+@pytest.fixture
+async def http() -> AsyncIterator[httpx.AsyncClient]:
+    """Shared API client for tests that do not define their own. Modules with a local ``http`` keep theirs."""
+    from app.core.database import engine
+    from app.main import app
+
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
+        yield client
+    await engine.dispose()  # pooled connections belong to this test's event loop

@@ -10,12 +10,15 @@ from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
 
+# Tests run each test in its own event loop; a pooled asyncpg connection created in one loop breaks in the next.
+# With TEST_DATABASE_URL set (tests only, see tests/conftest.py) connections are not pooled. Production is unchanged.
+_TESTING = bool(__import__("os").environ.get("TEST_DATABASE_URL"))
+
 engine = create_async_engine(
     settings.DATABASE_URL,
     echo=settings.DEBUG,
     pool_pre_ping=True,
-    pool_size=10,
-    max_overflow=20,
+    **({"poolclass": NullPool} if _TESTING else {"pool_size": 10, "max_overflow": 20}),
 )
 
 async_session_factory = async_sessionmaker(

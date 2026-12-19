@@ -5,6 +5,7 @@ import { AdminPanel } from './components/AdminPanel'
 import { CampaignDetails } from './components/CampaignDetails'
 import { CampaignForm } from './components/CampaignForm'
 import { CampaignsList } from './components/CampaignsList'
+import { ClientForm } from './components/ClientForm'
 import { ClientsList } from './components/ClientsList'
 import { MessageLogs } from './components/MessageLogs'
 import { ReferralLinks } from './components/ReferralLinks'
@@ -67,6 +68,8 @@ function Screen({ path, isAdmin, hasBusiness }: { path: string; isAdmin: boolean
   }
   if (path === '/campaigns') return <CampaignsList />
   if (path === '/campaigns/new') return <CampaignForm />
+  if (path === '/clients') return <ClientsList />
+  if (path === '/clients/new') return <ClientForm />
   if (path === '/journal') return <MessageLogs />
   if (path === '/referral') return <Referral />
   if (path === '/referral-links') return <ReferralLinks />

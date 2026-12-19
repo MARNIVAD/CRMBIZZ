@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Button, Caption, Cell, List, Section, Text, Title } from '@telegram-apps/telegram-ui'
 import { authHeaders } from '../lib/api'
 import { API_BASE } from '../lib/config'
+import { navigate } from '../lib/router'
 
 // Same shape as the backend's GET /api/v1/clients (only the fields shown here).
 type ClientStatus = 'active' | 'churned' | 'vip'
@@ -124,8 +125,14 @@ export function ClientsList() {
       )}
 
       {!loading && error === null && page !== null && page.items.length === 0 && (
-        <div className="px-4 pt-2">
-          <Caption>Клиентов пока нет</Caption>
+        <div style={{ textAlign: 'center', padding: '32px 24px', display: 'grid', justifyItems: 'center', gap: 12 }}>
+          <div aria-hidden="true" style={{ fontSize: 56, lineHeight: 1 }}>
+            👥
+          </div>
+          <Text weight="2">У вас пока нет клиентов. Добавьте первого!</Text>
+          <Button size="m" onClick={() => navigate('/clients/new')}>
+            Добавить клиента
+          </Button>
         </div>
       )}
 

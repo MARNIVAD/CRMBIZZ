@@ -39,3 +39,5 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         UUID(as_uuid=True), ForeignKey("businesses.id", ondelete="SET NULL"), index=True, nullable=True
     )
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
+    # True until the owner has received the onboarding guide from the bot (sent once, on the first /start).
+    is_first_launch: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
