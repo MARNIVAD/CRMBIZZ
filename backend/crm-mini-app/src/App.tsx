@@ -12,6 +12,7 @@ import { ReferralLinks } from './components/ReferralLinks'
 import { RegisterBusiness } from './components/RegisterBusiness'
 import { Referral } from './components/Referral'
 import { StatsDashboard } from './components/StatsDashboard'
+import { TutorialModal } from './components/TutorialModal'
 import { probeIsAdmin } from './lib/admin'
 import { fetchMyBusiness } from './lib/business'
 import { navigate, usePath } from './lib/router'
@@ -109,6 +110,7 @@ function App() {
   return (
     <AppRoot>
       <Screen path={path} isAdmin={isAdmin} hasBusiness={hasBusiness} />
+      <TutorialModal />
     </AppRoot>
   )
 }
