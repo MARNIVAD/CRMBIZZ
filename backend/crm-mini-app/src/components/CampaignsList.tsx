@@ -3,6 +3,8 @@ import { Button, Caption, List, Section, Select, Text, Title } from '@telegram-a
 import { apiRequest, errorText, isAbort, type Campaign, type CampaignSendResult } from '../lib/api'
 import { STATUS_FILTERS, filterCampaigns, newestFirst, paginate, type StatusFilter } from '../lib/campaigns'
 import { navigate } from '../lib/router'
+import { SubscriptionExpiredModal } from './SubscriptionExpiredModal'
+import { isSubscriptionExpired } from '../lib/subscription'
 import { headStyle } from '../lib/tableStyles'
 import { CampaignRow } from './CampaignRow'
 
@@ -16,6 +18,7 @@ export function CampaignsList() {
   const [page, setPage] = useState(0)
   const [sendingId, setSendingId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [expired, setExpired] = useState(false)
 
   // `loading` starts true, so the first load needs no setState in the effect; reloads set it in the callback.
   const load = useCallback((signal?: AbortSignal) => {
@@ -54,12 +57,16 @@ export function CampaignsList() {
     setActionError(null)
     apiRequest<CampaignSendResult>(`/campaigns/${campaign.id}/send`, { method: 'POST' })
       .then(reload)
-      .catch((e: unknown) => setActionError(`Не удалось отправить «${campaign.name}»: ${errorText(e)}`))
+      .catch((e: unknown) => {
+        if (isSubscriptionExpired(e)) setExpired(true)
+        else setActionError(`Не удалось отправить «${campaign.name}»: ${errorText(e)}`)
+      })
       .finally(() => setSendingId(null))
   }
 
   return (
     <List>
+      <SubscriptionExpiredModal open={expired} onClose={() => setExpired(false)} />
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '24px 16px 8px' }}>
         <Title level="1" weight="1">
           Кампании

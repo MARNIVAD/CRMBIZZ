@@ -264,3 +264,11 @@ class ProviderNotImplemented(AppException):
     status_code = 501
     code = "provider_not_implemented"
     default_detail = "Payment provider is not implemented yet"
+
+
+class SubscriptionExpired(AppException):
+    """The paid tariff has ended: the key actions are blocked until it is renewed."""
+
+    status_code = 403
+    code = "subscription_expired"
+    default_detail = "Подписка истекла. Продлите тариф."

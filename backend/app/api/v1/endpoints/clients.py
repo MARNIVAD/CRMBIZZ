@@ -16,6 +16,7 @@ from app.schemas.common import Page
 from app.schemas.sales import SalesUploadResult
 from app.services import client_service, csv_export, sales_import
 from app.services.sales_csv import MAX_FILE_BYTES, ensure_size_limit
+from app.services.subscription import ensure_active_subscription
 
 router = APIRouter(prefix="/clients", tags=["clients"])
 
@@ -51,6 +52,7 @@ async def upload_sales_csv(
 )
 async def export_clients(business: CurrentBusiness, db: DbSession) -> Response:
     """Download every client of the current business as a CSV file (opens in Excel and Google Sheets)."""
+    ensure_active_subscription(business)
     body = await csv_export.clients_csv(db, business.id)
     filename = f"clients_{date.today().isoformat()}.csv"
     return Response(
@@ -76,7 +78,8 @@ async def list_clients(
 
 @router.post("", response_model=ClientResponse, status_code=status.HTTP_201_CREATED)
 async def create_client(payload: ClientCreate, business: CurrentBusiness, db: DbSession) -> Client:
-    """Create a client; fails with 403 when the tariff's client limit is reached."""
+    """Create a client; 403 when the paid subscription has ended or the tariff's client limit is reached."""
+    ensure_active_subscription(business)
     return await client_service.create_client(db, business.id, payload)
 
 

@@ -9,10 +9,20 @@ from fastapi import APIRouter, Response, status
 from sqlalchemy import select
 
 from app.api.v1.dependencies import CurrentBusiness, DbSession
-from app.core.exceptions import CampaignNotFound, InvalidCampaignState, TaskQueueUnavailable
+from app.core.exceptions import (
+    CampaignNotFound,
+    InvalidCampaignState,
+    TaskQueueUnavailable,
+)
 from app.models.campaign import Campaign, CampaignStatus
-from app.schemas.campaign import CampaignCreate, CampaignResponse, CampaignSendResponse, CampaignUpdate
+from app.schemas.campaign import (
+    CampaignCreate,
+    CampaignResponse,
+    CampaignSendResponse,
+    CampaignUpdate,
+)
 from app.services import campaign_service
+from app.services.subscription import ensure_active_subscription
 
 logger = logging.getLogger(__name__)
 
@@ -90,6 +100,7 @@ async def send_campaign(campaign_id: uuid.UUID, business: CurrentBusiness, db: D
     The status change is committed BEFORE the task is enqueued (the worker must see ``sending``);
     if the queue is down the status is rolled back to what it was, so the owner can simply retry.
     """
+    ensure_active_subscription(business)  # before the status changes: an expired owner must not start a send
     campaign, previous_status = await campaign_service.start_campaign(db, business.id, campaign_id)
     await db.commit()
 

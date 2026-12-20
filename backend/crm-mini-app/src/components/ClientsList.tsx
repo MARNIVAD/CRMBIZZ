@@ -3,6 +3,8 @@ import { Button, Caption, Cell, List, Section, Text, Title } from '@telegram-app
 import { authHeaders, downloadCsv } from '../lib/api'
 import { API_BASE } from '../lib/config'
 import { navigate } from '../lib/router'
+import { SubscriptionExpiredModal } from './SubscriptionExpiredModal'
+import { isSubscriptionExpired } from '../lib/subscription'
 
 // Same shape as the backend's GET /api/v1/clients (only the fields shown here).
 type ClientStatus = 'active' | 'churned' | 'vip'
@@ -77,6 +79,7 @@ export function ClientsList() {
   const [error, setError] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
+  const [expired, setExpired] = useState(false)
 
   useEffect(() => {
     // Aborting on cleanup drops the answer of a superseded page (fast clicks, StrictMode's second run, unmount).
@@ -120,8 +123,9 @@ export function ClientsList() {
     setExportError(null)
     try {
       await downloadCsv('/clients/export', `clients_${todayIso()}.csv`)
-    } catch {
-      setExportError(EXPORT_ERROR)
+    } catch (e) {
+      if (isSubscriptionExpired(e)) setExpired(true)
+      else setExportError(EXPORT_ERROR)
     } finally {
       setExporting(false)
     }
@@ -129,6 +133,7 @@ export function ClientsList() {
 
   return (
     <List>
+      <SubscriptionExpiredModal open={expired} onClose={() => setExpired(false)} />
       <div className="px-4 pt-6 pb-2">
         <Title level="1" weight="1">
           Клиенты

@@ -122,7 +122,10 @@ export async function downloadCsv(path: string, filename: string): Promise<void>
   } catch {
     throw new ApiError('Нет связи с сервером', 0)
   }
-  if (!res.ok) throw new ApiError(`Export failed: ${res.status}`, res.status)
+  if (!res.ok) {
+    const body: unknown = await res.json().catch(() => null)
+    throw new ApiError(messageFromBody(body, res.status), res.status, codeFromBody(body))
+  }
 
   const blob = await res.blob()
   const objectUrl = URL.createObjectURL(blob)
