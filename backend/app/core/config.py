@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     # Username of the bot without "@": builds the business referral link https://t.me/<username>?start=b_<id>.
     TELEGRAM_BOT_USERNAME: str = "YourBot"
     TELEGRAM_ADMIN_ID: int = 0
+    # Platform admins allowed to run /broadcast (comma-separated Telegram ids). TELEGRAM_ADMIN_ID is always included.
+    ADMIN_IDS: Annotated[list[int], NoDecode] = Field(default_factory=list)
+    BROADCAST_SEND_DELAY: float = 0.04  # seconds between broadcast messages (~25 messages/s)
     SECRET_KEY: str = _DEFAULT_SECRET_KEY
     TELEGRAM_INIT_DATA_MAX_AGE: int = 3600  # seconds: initData older than this is refused (replay protection)
     TELEGRAM_API_BASE_URL: str = "https://api.telegram.org"  # overridable for tests / a local Bot API server
@@ -107,6 +110,14 @@ class Settings(BaseSettings):
             if raw.startswith("["):
                 return json.loads(raw)
             return [item.strip() for item in raw.split(",") if item.strip()]
+        return value
+
+    @field_validator("ADMIN_IDS", mode="before")
+    @classmethod
+    def _parse_admin_ids(cls, value: object) -> object:
+        """Accept a comma-separated string of Telegram ids (``123,456``) or a list."""
+        if isinstance(value, str):
+            return [int(item.strip()) for item in value.split(",") if item.strip()]
         return value
 
     @model_validator(mode="after")

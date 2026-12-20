@@ -9,10 +9,10 @@ import asyncio
 import logging
 
 from aiogram import Bot, Dispatcher
-
 from app.core.config import settings as backend_settings
+
 from bot.config import settings
-from bot.handlers import start
+from bot.handlers import admin, start
 
 
 async def main() -> None:
@@ -20,6 +20,7 @@ async def main() -> None:
     bot = Bot(token=settings.TELEGRAM_BOT_TOKEN)
     dp = Dispatcher()
     dp.include_router(start.router)
+    dp.include_router(admin.router)
     await dp.start_polling(bot)
 
 
