@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"  # development | production
     DEBUG: bool = False
     LOG_LEVEL: str = "INFO"
+    # Sentry DSN for error monitoring. Empty = Sentry is off (local development, tests).
+    SENTRY_DSN: str = ""
+    SENTRY_TRACES_SAMPLE_RATE: float = 0.1
 
     # --- Infrastructure ----------------------------------------------------
     DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/crm_bizz"

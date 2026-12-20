@@ -45,6 +45,8 @@ services:
     <<: *app
     # Migrations are applied by deploy.sh (alembic upgrade head), not on every start.
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2 --proxy-headers --forwarded-allow-ips=172.16.0.0/12
+    environment:
+      SENTRY_DSN: ${SENTRY_DSN}
     ports:
       # Bound to loopback: only the host nginx can reach it. The API is never exposed on the public interface.
       - "127.0.0.1:8000:8000"

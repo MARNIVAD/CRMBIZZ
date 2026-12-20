@@ -7,10 +7,13 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
+import sentry_sdk
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sentry_sdk.integrations.fastapi import FastApiIntegration
+from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 from sqlalchemy import text
@@ -22,6 +25,15 @@ from app.core.config import settings
 from app.core.database import engine
 from app.core.exceptions import AppException
 from app.core.limits import limiter, retry_after_message
+
+# Sentry is initialised before the app is built so that every request and DB query is instrumented.
+# The DSN comes from settings (.env is read by pydantic-settings, not into os.environ). Without a DSN the SDK is a no-op.
+sentry_sdk.init(
+    dsn=settings.SENTRY_DSN or None,
+    environment=settings.ENVIRONMENT,
+    integrations=[FastApiIntegration(), SqlalchemyIntegration()],
+    traces_sample_rate=settings.SENTRY_TRACES_SAMPLE_RATE,
+)
 
 logging.basicConfig(level=settings.LOG_LEVEL.upper(), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
