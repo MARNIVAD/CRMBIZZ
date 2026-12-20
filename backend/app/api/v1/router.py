@@ -10,6 +10,7 @@ from app.api.v1.endpoints import (
     businesses,
     campaigns,
     clients,
+    invoices,
     message_logs,
     payments,
     promos,
@@ -26,6 +27,7 @@ api_router.include_router(auth.router)
 api_router.include_router(qr.router)
 api_router.include_router(businesses.router)
 api_router.include_router(clients.router)
+api_router.include_router(invoices.router)
 api_router.include_router(returns.router)
 api_router.include_router(triggers.router)
 api_router.include_router(campaigns.router)

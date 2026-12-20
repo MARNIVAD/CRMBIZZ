@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button, Caption, Cell, List, Section, Text, Title } from '@telegram-apps/telegram-ui'
-import { authHeaders } from '../lib/api'
+import { authHeaders, downloadCsv } from '../lib/api'
 import { API_BASE } from '../lib/config'
 import { navigate } from '../lib/router'
 
@@ -33,9 +33,17 @@ const STATUS_BADGES: Record<ClientStatus, { label: string; color: string }> = {
 }
 
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC' })
+const EXPORT_ERROR = 'Ошибка экспорта'
 
 function clientsUrl(offset: number): string {
   return `${API_BASE}/clients?limit=${PAGE_SIZE}&offset=${offset}`
+}
+
+// Local calendar date as YYYY-MM-DD, for the export file name.
+function todayIso(): string {
+  const now = new Date()
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
 
 function fullName(client: Client): string {
@@ -67,6 +75,8 @@ export function ClientsList() {
   const [offset, setOffset] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
 
   useEffect(() => {
     // Aborting on cleanup drops the answer of a superseded page (fast clicks, StrictMode's second run, unmount).
@@ -104,12 +114,32 @@ export function ClientsList() {
   const hasPrev = offset > 0
   const hasNext = offset + PAGE_SIZE < total
 
+  // Exports all clients of the business (not only the current page). The file is fetched with the auth headers.
+  const exportClients = async () => {
+    setExporting(true)
+    setExportError(null)
+    try {
+      await downloadCsv('/clients/export', `clients_${todayIso()}.csv`)
+    } catch {
+      setExportError(EXPORT_ERROR)
+    } finally {
+      setExporting(false)
+    }
+  }
+
   return (
     <List>
       <div className="px-4 pt-6 pb-2">
         <Title level="1" weight="1">
           Клиенты
         </Title>
+      </div>
+
+      <div style={{ padding: '0 16px 8px', display: 'grid', gap: 8 }}>
+        <Button mode="bezeled" size="m" stretched disabled={exporting} onClick={() => void exportClients()}>
+          {exporting ? 'Экспорт…' : 'Экспорт CSV'}
+        </Button>
+        {exportError !== null && <Caption style={{ color: 'red' }}>{exportError}</Caption>}
       </div>
 
       {loading && (

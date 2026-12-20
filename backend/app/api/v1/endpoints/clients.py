@@ -2,6 +2,7 @@
 
 
 import uuid
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, File, Query, Request, Response, UploadFile, status
@@ -13,7 +14,7 @@ from app.models.client import Client
 from app.schemas.client import ClientCreate, ClientResponse, ClientUpdate
 from app.schemas.common import Page
 from app.schemas.sales import SalesUploadResult
-from app.services import client_service, sales_import
+from app.services import client_service, csv_export, sales_import
 from app.services.sales_csv import MAX_FILE_BYTES, ensure_size_limit
 
 router = APIRouter(prefix="/clients", tags=["clients"])
@@ -41,6 +42,22 @@ async def upload_sales_csv(
     """
     content = ensure_size_limit(await file.read(MAX_FILE_BYTES + 1))
     return await sales_import.import_sales_csv(db, business, owner.telegram_id, content)
+
+
+@router.get(
+    "/export",
+    response_class=Response,
+    responses={status.HTTP_200_OK: {"content": {"text/csv": {}}, "description": "All clients of the current business as CSV"}},
+)
+async def export_clients(business: CurrentBusiness, db: DbSession) -> Response:
+    """Download every client of the current business as a CSV file (opens in Excel and Google Sheets)."""
+    body = await csv_export.clients_csv(db, business.id)
+    filename = f"clients_{date.today().isoformat()}.csv"
+    return Response(
+        content=body.encode("utf-8-sig"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.get("", response_model=Page[ClientResponse])

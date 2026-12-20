@@ -112,3 +112,25 @@ export function isAbort(error: unknown): boolean {
 export function errorText(error: unknown): string {
   return error instanceof Error ? error.message : 'Неизвестная ошибка'
 }
+
+// Downloads a CSV export. A plain link cannot send the auth headers, so the file is fetched with them and saved
+// from a Blob. `path` is relative to API_BASE, like apiRequest's. A non-2xx answer (e.g. 401) throws ApiError.
+export async function downloadCsv(path: string, filename: string): Promise<void> {
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE}${path}`, { headers: authHeaders() })
+  } catch {
+    throw new ApiError('Нет связи с сервером', 0)
+  }
+  if (!res.ok) throw new ApiError(`Export failed: ${res.status}`, res.status)
+
+  const blob = await res.blob()
+  const objectUrl = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = objectUrl
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(objectUrl)
+}
