@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from celery import Celery
+from celery.schedules import crontab
 
 from app.core.config import settings
 
@@ -10,7 +11,7 @@ celery_app = Celery(
     "crm_bizz",
     broker=settings.celery_broker_url,
     backend=settings.celery_result_backend,
-    include=["app.tasks.retention_tasks", "app.tasks.billing_tasks", "app.tasks.broadcast_tasks"],
+    include=["app.tasks.retention_tasks", "app.tasks.billing_tasks", "app.tasks.broadcast_tasks", "app.tasks.subscription_tasks"],
 )
 
 celery_app.conf.update(
@@ -26,5 +27,9 @@ celery_app.conf.update(
     result_expires=3600,
     beat_schedule={
         "check-triggers-hourly": {"task": "retention.check_triggers", "schedule": 3600.0},
+        "check-expiring-subscriptions-daily": {
+            "task": "subscription.check_expiring_subscriptions",
+            "schedule": crontab(hour=10, minute=0),
+        },
     },
 )
