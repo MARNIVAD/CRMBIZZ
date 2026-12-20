@@ -171,3 +171,17 @@ def downgrade() -> None:
     op.drop_index(op.f('ix_businesses_owner_telegram_id'), table_name='businesses')
     op.drop_table('businesses')
     # ### end Alembic commands ###
+    # Native PostgreSQL enum types created by upgrade() are not dropped with their tables: drop them here, otherwise
+    # a second upgrade() fails with "type already exists".
+    for enum_name in (
+        "message_status",
+        "message_source_type",
+        "trigger_type",
+        "reward_status",
+        "reward_type",
+        "invoice_status",
+        "campaign_status",
+        "client_status",
+        "tariff",
+    ):
+        sa.Enum(name=enum_name).drop(op.get_bind(), checkfirst=True)

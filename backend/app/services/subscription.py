@@ -9,10 +9,16 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.exceptions import SubscriptionExpired
 from app.models.base import utcnow
 from app.models.business import Business, Tariff
-from app.services.client_service import effective_tariff
+from app.services.client_service import (
+    TARIFF_CLIENT_LIMITS,
+    count_active_clients,
+    effective_tariff,
+)
 
 
 def check_active_subscription(business: Business, now: datetime | None = None) -> bool:
@@ -30,3 +36,16 @@ def ensure_active_subscription(business: Business) -> None:
     """Raise :class:`SubscriptionExpired` (403) when the paid subscription has ended."""
     if not check_active_subscription(business):
         raise SubscriptionExpired()
+
+
+def get_client_limit(tariff: Tariff) -> int:
+    """Client quota of a tariff (the limits already in force: ``TARIFF_CLIENT_LIMITS``)."""
+    return TARIFF_CLIENT_LIMITS[tariff]
+
+
+async def check_client_quota(business: Business, db: AsyncSession, now: datetime | None = None) -> bool:
+    """True if one more client fits into the business's tariff quota (active clients only)."""
+    current = now or utcnow()
+    tariff = effective_tariff(business, current)
+    active = await count_active_clients(db, business.id, current)
+    return active < get_client_limit(tariff)

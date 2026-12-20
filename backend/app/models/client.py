@@ -4,10 +4,22 @@ from __future__ import annotations
 
 import enum
 import uuid
-from datetime import date
+from datetime import date, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import BigInteger, Date, ForeignKey, Index, String, UniqueConstraint, text
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -73,5 +85,13 @@ class Client(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         server_default=ClientStatus.ACTIVE.value,
         nullable=False,
     )
+
+    # Activity tracking (quota): a client counts toward the tariff limit only while active (see client_quota).
+    last_activity_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=func.now(), server_default=func.now(), nullable=True
+    )
+    is_archived: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
+    # Undeliverable messages to this client; from 3 on the client no longer counts as active.
+    bounce_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
 
     business: Mapped[Business] = relationship(back_populates="clients")

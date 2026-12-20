@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import secrets
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,6 +27,11 @@ from app.services.codes import random_code
 PROMO_CODE_LENGTH = 8
 _MAX_CODE_ATTEMPTS = 5
 
+# A client counts as recently active if it was created or had an interaction within this many days.
+ACTIVITY_WINDOW = timedelta(days=90)
+# From this many undeliverable messages on, a client no longer counts as active.
+MAX_BOUNCES = 3
+
 TARIFF_CLIENT_LIMITS: dict[Tariff, int] = {
     Tariff.FREE: 50,
     Tariff.START: 300,
@@ -36,9 +41,12 @@ TARIFF_CLIENT_LIMITS: dict[Tariff, int] = {
 
 def effective_tariff(business: Business, now: datetime | None = None) -> Tariff:
     """Tariff in force right now: an expired paid plan falls back to FREE."""
-    if business.tariff is not Tariff.FREE and business.tariff_expires_at is not None:
-        if business.tariff_expires_at <= (now or utcnow()):
-            return Tariff.FREE
+    if (
+        business.tariff is not Tariff.FREE
+        and business.tariff_expires_at is not None
+        and business.tariff_expires_at <= (now or utcnow())
+    ):
+        return Tariff.FREE
     return business.tariff
 
 
@@ -104,6 +112,26 @@ async def count_clients(db: AsyncSession, business_id: uuid.UUID) -> int:
     return int(await db.scalar(select(func.count(Client.id)).where(Client.business_id == business_id)) or 0)
 
 
+def active_client_clause(now: datetime) -> ColumnElement[bool]:
+    """SQL condition of an active client: recent (created or touched within the window), not archived, few bounces.
+
+    The two recency conditions are joined with OR; archiving and bounces exclude the client on top (AND).
+    """
+    window_start = now - ACTIVITY_WINDOW
+    recent = (Client.created_at >= window_start) | (Client.last_activity_at >= window_start)
+    return recent & (Client.is_archived.is_(False)) & (Client.bounce_count < MAX_BOUNCES)
+
+
+async def count_active_clients(db: AsyncSession, business_id: uuid.UUID, now: datetime | None = None) -> int:
+    """Clients of a business that count toward the tariff quota."""
+    total = await db.scalar(
+        select(func.count(Client.id)).where(
+            Client.business_id == business_id, active_client_clause(now or utcnow())
+        )
+    )
+    return int(total or 0)
+
+
 async def list_clients(db: AsyncSession, business_id: uuid.UUID, *, limit: int, offset: int) -> tuple[list[Client], int]:
     """Page of clients (newest first) plus the total count."""
     total = await count_clients(db, business_id)
@@ -141,7 +169,7 @@ async def create_client(db: AsyncSession, business_id: uuid.UUID, data: ClientCr
 
     tariff = effective_tariff(business)
     limit = TARIFF_CLIENT_LIMITS[tariff]
-    if await count_clients(db, business_id) >= limit:
+    if await count_active_clients(db, business_id) >= limit:
         raise BusinessLimitExceeded(tariff.value, limit)
 
     return await insert_client(db, business_id, data.model_dump())
@@ -236,7 +264,7 @@ async def register_telegram_client(
         await db.flush()
         return client, False
 
-    if await count_clients(db, business.id) >= TARIFF_CLIENT_LIMITS[effective_tariff(business)]:
+    if await count_active_clients(db, business.id) >= TARIFF_CLIENT_LIMITS[effective_tariff(business)]:
         raise QrRegistrationClosed()
 
     client = await insert_client(

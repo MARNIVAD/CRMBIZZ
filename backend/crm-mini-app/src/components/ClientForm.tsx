@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { Button, Caption, Input, List, Section, Title } from '@telegram-apps/telegram-ui'
 import { apiRequest, errorText } from '../lib/api'
+import { ClientQuotaModal } from './ClientQuotaModal'
 import { SubscriptionExpiredModal } from './SubscriptionExpiredModal'
-import { isSubscriptionExpired } from '../lib/subscription'
+import { isClientQuotaExceeded, isSubscriptionExpired } from '../lib/subscription'
 import { navigate } from '../lib/router'
 import { useOnBlur } from '../lib/touched'
 
@@ -30,6 +31,7 @@ export function ClientForm() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [expired, setExpired] = useState(false)
+  const [quotaExceeded, setQuotaExceeded] = useState(false)
   // A field's "required" message appears only after the user touched it (blurred it, or pressed submit).
   const [nameTouched, setNameTouched] = useState(false)
   const [phoneTouched, setPhoneTouched] = useState(false)
@@ -57,6 +59,7 @@ export function ClientForm() {
       })
     } catch (e) {
       if (isSubscriptionExpired(e)) setExpired(true)
+      else if (isClientQuotaExceeded(e)) setQuotaExceeded(true)
       else setError(`Не удалось добавить клиента: ${errorText(e)}`)
       setBusy(false)
       return
@@ -67,6 +70,7 @@ export function ClientForm() {
   return (
     <form onSubmit={submit} noValidate>
       <SubscriptionExpiredModal open={expired} onClose={() => setExpired(false)} />
+      <ClientQuotaModal open={quotaExceeded} onClose={() => setQuotaExceeded(false)} />
       <List>
         <div style={{ padding: '24px 16px 8px' }}>
           <Title level="1" weight="1">

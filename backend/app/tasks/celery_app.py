@@ -29,7 +29,7 @@ celery_app.conf.update(
         "check-triggers-hourly": {"task": "retention.check_triggers", "schedule": 3600.0},
         "check-expiring-subscriptions-daily": {
             "task": "subscription.check_expiring_subscriptions",
-            "schedule": crontab(hour=10, minute=0),
+            "schedule": crontab(hour=7, minute=0),
         },
     },
 )

@@ -122,5 +122,6 @@ def test_schedule_runs_daily_at_ten_utc() -> None:
 
     entry = celery_app.conf.beat_schedule["check-expiring-subscriptions-daily"]
     assert entry["task"] == "subscription.check_expiring_subscriptions"
-    assert entry["schedule"].hour == {10}
+    # 07:00 UTC is 10:00 in Moscow (UTC+3), the time the owners asked for.
+    assert entry["schedule"].hour == {7}
     assert entry["schedule"].minute == {0}
