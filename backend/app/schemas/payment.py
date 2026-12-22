@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.models.business import Tariff
 from app.models.invoice import Provider
 from app.schemas.invoice import InvoiceResponse
+from app.services.sanitize import SafeStr
 
 
 class PaymentCreate(BaseModel):
@@ -60,7 +61,7 @@ class AdminVerify(BaseModel):
 
     admin_telegram_id: int = Field(gt=0)
     action: AdminAction
-    reason: str | None = Field(default=None, max_length=1000)
+    reason: SafeStr | None = Field(default=None, max_length=1000)
 
     @model_validator(mode="after")
     def _reason_on_reject(self) -> AdminVerify:

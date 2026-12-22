@@ -6,6 +6,8 @@ import uuid
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.services.sanitize import SafeStr
+
 
 class QrRegisterRequest(BaseModel):
     """A customer scanned the business QR code and opened the Mini App."""
@@ -14,8 +16,8 @@ class QrRegisterRequest(BaseModel):
 
     qr_token: str = Field(min_length=1, max_length=64, description="Business qr_token from the QR code")
     telegram_id: int = Field(gt=0)
-    first_name: str = Field(min_length=1, max_length=100)
-    last_name: str | None = Field(default=None, max_length=100)
+    first_name: SafeStr = Field(min_length=1, max_length=100)
+    last_name: SafeStr | None = Field(default=None, max_length=100)
 
     @field_validator("last_name")
     @classmethod

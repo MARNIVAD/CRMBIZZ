@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.business import Tariff
+from app.services.sanitize import SafeStr
 
 
 def _validate_timezone(value: str) -> str:
@@ -24,7 +25,7 @@ class BusinessCreate(BaseModel):
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    name: str = Field(min_length=1, max_length=100)
+    name: SafeStr = Field(min_length=1, max_length=100)
     timezone: str = Field(default="UTC", max_length=50)
     referral_code: str | None = Field(
         default=None, max_length=20, description="Referral code of the inviting business"
@@ -41,7 +42,7 @@ class BusinessUpdate(BaseModel):
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    name: str | None = Field(default=None, min_length=1, max_length=100)
+    name: SafeStr | None = Field(default=None, min_length=1, max_length=100)
     timezone: str | None = Field(default=None, max_length=50)
 
     @field_validator("timezone")

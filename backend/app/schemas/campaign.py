@@ -9,6 +9,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.campaign import CampaignStatus
+from app.services.sanitize import SafeStr
 
 
 class CampaignCreate(BaseModel):
@@ -16,11 +17,11 @@ class CampaignCreate(BaseModel):
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    name: str = Field(min_length=1, max_length=100)
+    name: SafeStr = Field(min_length=1, max_length=100)
     segment_filter: dict[str, Any] = Field(
         default_factory=dict, examples=[{"status": "active", "days_since_visit": ">30"}]
     )
-    message_text: str = Field(min_length=1, max_length=4000)
+    message_text: SafeStr = Field(min_length=1, max_length=4000)
     scheduled_at: datetime | None = None
 
 
@@ -29,9 +30,9 @@ class CampaignUpdate(BaseModel):
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    name: str | None = Field(default=None, min_length=1, max_length=100)
+    name: SafeStr | None = Field(default=None, min_length=1, max_length=100)
     segment_filter: dict[str, Any] | None = None
-    message_text: str | None = Field(default=None, min_length=1, max_length=4000)
+    message_text: SafeStr | None = Field(default=None, min_length=1, max_length=4000)
     scheduled_at: datetime | None = None
 
 

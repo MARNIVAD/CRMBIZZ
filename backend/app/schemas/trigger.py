@@ -8,6 +8,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.models.trigger import TriggerType
+from app.services.sanitize import SafeStr
 
 
 class TriggerCreate(BaseModel):
@@ -15,10 +16,10 @@ class TriggerCreate(BaseModel):
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    name: str = Field(min_length=1, max_length=100)
+    name: SafeStr = Field(min_length=1, max_length=100)
     trigger_type: TriggerType
     condition_value: int | None = Field(default=None, ge=0, le=3650)
-    message_template: str = Field(min_length=1, max_length=4000, description="Supports {first_name}")
+    message_template: SafeStr = Field(min_length=1, max_length=4000, description="Supports {first_name}")
     is_active: bool = True
 
     @model_validator(mode="after")
@@ -33,10 +34,10 @@ class TriggerUpdate(BaseModel):
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    name: str | None = Field(default=None, min_length=1, max_length=100)
+    name: SafeStr | None = Field(default=None, min_length=1, max_length=100)
     trigger_type: TriggerType | None = None
     condition_value: int | None = Field(default=None, ge=0, le=3650)
-    message_template: str | None = Field(default=None, min_length=1, max_length=4000)
+    message_template: SafeStr | None = Field(default=None, min_length=1, max_length=4000)
     is_active: bool | None = None
 
 
