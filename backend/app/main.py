@@ -104,7 +104,9 @@ class BodySizeLimitMiddleware(BaseHTTPMiddleware):
 
 async def _rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
     """429 with Retry-After (seconds until the window resets) and a Russian message, in the API error format."""
-    granularity = getattr(exc.limit.limit, "granularity", None)
+    # limits.RateLimitItem keeps its window in GRANULARITY (an enum member with .seconds); the lowercase
+    # attribute does not exist, so reading it always fell back to 60 and "5 per hour" was answered Retry-After: 60.
+    granularity = getattr(exc.limit.limit, "GRANULARITY", None)
     window = int(granularity.seconds) if granularity is not None else 60
     return JSONResponse(
         status_code=429,

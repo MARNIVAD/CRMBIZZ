@@ -1,19 +1,19 @@
 """Campaign endpoints: CRUD and ``/send`` (delivery itself runs in the Celery task ``retention.send_campaign``)."""
 
-from __future__ import annotations
-
 import logging
 import uuid
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Request, Response, status
 from sqlalchemy import select
 
 from app.api.v1.dependencies import CurrentBusiness, DbSession
+from app.core.config import settings
 from app.core.exceptions import (
     CampaignNotFound,
     InvalidCampaignState,
     TaskQueueUnavailable,
 )
+from app.core.limits import limiter
 from app.models.campaign import Campaign, CampaignStatus
 from app.schemas.campaign import (
     CampaignCreate,
@@ -50,7 +50,10 @@ async def list_campaigns(business: CurrentBusiness, db: DbSession) -> list[Campa
 
 
 @router.post("", response_model=CampaignResponse, status_code=status.HTTP_201_CREATED)
-async def create_campaign(payload: CampaignCreate, business: CurrentBusiness, db: DbSession) -> Campaign:
+@limiter.limit(lambda: settings.RATE_LIMIT_CAMPAIGN_CREATE)
+async def create_campaign(
+    request: Request, payload: CampaignCreate, business: CurrentBusiness, db: DbSession
+) -> Campaign:
     """Create a campaign (``scheduled`` if ``scheduled_at`` is given, otherwise ``draft``)."""
     campaign = Campaign(
         business_id=business.id,

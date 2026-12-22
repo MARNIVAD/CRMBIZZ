@@ -14,6 +14,7 @@ import pytest
 
 from app.core.config import settings
 from app.core.limits import limiter
+from tests.promo_helpers import make_owner, needs_db
 
 AUTH_PATH = "/api/v1/auth/telegram"
 BAD_PAYLOAD = {"init_data": "x=1"}  # fails validation (401), but it is counted by the limiter
@@ -57,6 +58,38 @@ async def test_eleventh_request_is_429_with_retry_after_and_russian_message(rate
     assert body["success"] is False
     assert body["code"] == "rate_limited"
     assert body["detail"].startswith("Слишком много запросов")
+
+
+CAMPAIGN_PATH = "/api/v1/campaigns"
+
+
+async def test_campaign_create_limit_is_5_per_hour_by_default() -> None:
+    assert settings.RATE_LIMIT_CAMPAIGN_CREATE == "5/hour"
+
+
+CAMPAIGN_PAYLOAD = {"name": "Promo", "message_text": "Hello"}
+
+
+@needs_db
+async def test_campaign_create_is_limited_to_five_per_hour(rate_limit_on: None) -> None:
+    """Mass messaging: the sixth campaign within the hour is refused with 429 and Retry-After = 3600.
+
+    The endpoint needs an authenticated business owner, and authentication runs before the rate-limit decorator: an
+    anonymous request is answered 401 and does not count. So the test uses a real owner (``make_owner``, the same
+    dev-header helper the other campaign tests use). The limit is per user, so this owner's budget is its own.
+    """
+    limit = 5
+    async with _client("20.20.20.20") as http:
+        headers = await make_owner(http)
+        statuses = [
+            (await http.post(CAMPAIGN_PATH, json=CAMPAIGN_PAYLOAD, headers=headers)).status_code for _ in range(limit)
+        ]
+        last = await http.post(CAMPAIGN_PATH, json=CAMPAIGN_PAYLOAD, headers=headers)
+
+    assert statuses == [201] * limit
+    assert last.status_code == 429
+    assert last.headers.get("retry-after") == "3600"
+    assert last.json()["code"] == "rate_limited"
 
 
 async def test_limit_is_per_ip_not_global(rate_limit_on: None) -> None:

@@ -89,6 +89,7 @@ class Settings(BaseSettings):
     RATE_LIMIT_AUTH: str = "10/minute"  # account creation and other sign-in-like actions, per IP
     RATE_LIMIT_PUBLIC: str = "30/minute"  # anonymous endpoints (POST /track/click), per IP
     RATE_LIMIT_HEAVY: str = "5/minute"  # heavy uploads (sales CSV), per user
+    RATE_LIMIT_CAMPAIGN_CREATE: str = "5/hour"  # creating a campaign (mass messaging), per user/IP
     # Set to false in tests or behind a proxy that already limits requests.
     RATE_LIMIT_ENABLED: bool = True
 
