@@ -272,3 +272,19 @@ class SubscriptionExpired(AppException):
     status_code = 403
     code = "subscription_expired"
     default_detail = "Подписка истекла. Продлите тариф."
+
+
+class InvalidPartnerPromo(AppException):
+    """The partner promo code is unknown, or the partner is inactive."""
+
+    status_code = 400
+    code = "invalid_partner_promo"
+    default_detail = "Промокод партнера не найден"
+
+
+class PartnerPromoAlreadyUsed(AppException):
+    """This business already used a partner promo code (the 10% discount is granted once)."""
+
+    status_code = 409
+    code = "partner_promo_already_used"
+    default_detail = "Скидка по промокоду партнера уже использована"

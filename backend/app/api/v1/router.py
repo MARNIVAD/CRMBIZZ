@@ -12,6 +12,8 @@ from app.api.v1.endpoints import (
     clients,
     invoices,
     message_logs,
+    partner,
+    partner_promo,
     payments,
     promos,
     qr,
@@ -32,6 +34,8 @@ api_router.include_router(returns.router)
 api_router.include_router(triggers.router)
 api_router.include_router(campaigns.router)
 api_router.include_router(promos.router)
+api_router.include_router(partner_promo.router)
+api_router.include_router(partner.router)
 api_router.include_router(message_logs.router)
 api_router.include_router(referrals.router)
 api_router.include_router(referral_links.router)

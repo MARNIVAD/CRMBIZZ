@@ -10,6 +10,7 @@ import { ClientsList } from './components/ClientsList'
 import { MessageLogs } from './components/MessageLogs'
 import { ReferralLinks } from './components/ReferralLinks'
 import { RegisterBusiness } from './components/RegisterBusiness'
+import { Partner } from './components/Partner'
 import { Referral } from './components/Referral'
 import { StatsDashboard } from './components/StatsDashboard'
 import { TutorialModal } from './components/TutorialModal'
@@ -73,6 +74,7 @@ function Screen({ path, isAdmin, hasBusiness }: { path: string; isAdmin: boolean
   if (path === '/clients/new') return <ClientForm />
   if (path === '/journal') return <MessageLogs />
   if (path === '/referral') return <Referral />
+  if (path === '/partner') return <Partner />
   if (path === '/referral-links') return <ReferralLinks />
   const details = CAMPAIGN_DETAILS.exec(path)
   if (details !== null) return <CampaignDetails id={details[1]} />
@@ -87,6 +89,9 @@ function Screen({ path, isAdmin, hasBusiness }: { path: string; isAdmin: boolean
         </button>
         <button type="button" onClick={() => navigate('/referral')} style={linkStyle}>
           Рефералка →
+        </button>
+        <button type="button" onClick={() => navigate('/partner')} style={linkStyle}>
+          Партнерам →
         </button>
         <button type="button" onClick={() => navigate('/referral-links')} style={linkStyle}>
           Привлечение →

@@ -12,10 +12,24 @@ from fastapi import APIRouter, Depends, Query
 from app.api.v1.dependencies import AdminUser, DbSession, require_admin
 from app.core.exceptions import AdminForbidden
 from app.models.invoice import InvoiceStatus
-from app.schemas.admin_panel import AdminBusiness, AdminOverview, PayoutCreate, PayoutResult, ResellerRow, SubscriptionStatus
+from app.schemas.admin_panel import (
+    AdminBusiness,
+    AdminOverview,
+    PayoutCreate,
+    PayoutResult,
+    ResellerRow,
+    SubscriptionStatus,
+)
 from app.schemas.invoice import InvoiceResponse
+from app.schemas.partner import AdminPartnerOut, LeaderUpdate
 from app.schemas.payment import AdminVerify
-from app.services import admin_panel_service, billing_service
+from app.services import (
+    admin_panel_service,
+    billing_service,
+    partner_admin,
+    referral_stats,
+)
+from app.services.referral_commission import partner_rate
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +53,7 @@ async def verify_invoice(invoice_id: uuid.UUID, payload: AdminVerify, admin: Adm
             from app.tasks.billing_tasks import activate_subscription
 
             activate_subscription.delay(str(invoice.id))
-        except Exception:  # noqa: BLE001
+        except Exception:
             # Invoice stays PAID with activated_at NULL: the task is idempotent and can be re-run.
             logger.exception("Could not enqueue activate_subscription for invoice %s", invoice.id)
     return response
@@ -72,3 +86,27 @@ async def list_businesses(
 ) -> list[AdminBusiness]:
     """All businesses with subscription status, months, last payment and total paid. Active first, newest first."""
     return await admin_panel_service.list_businesses(db, status)
+
+
+@router.get("/partners", response_model=list[AdminPartnerOut])
+async def list_partners(db: DbSession) -> list[AdminPartnerOut]:
+    """Partners (businesses with a promo code or referrals): rate, leader flag, referred count, amount still owed."""
+    rows = await partner_admin.list_partners(db)
+    return [AdminPartnerOut(**row) for row in rows]  # type: ignore[arg-type]
+
+
+@router.patch("/partners/{business_id}/leader", response_model=AdminPartnerOut)
+async def set_partner_leader(business_id: uuid.UUID, payload: LeaderUpdate, db: DbSession) -> AdminPartnerOut:
+    """Make a partner a leader (30%) or return it to the base rate (20%). Manual decision of the admin."""
+    business = await partner_admin.set_leader(db, business_id, payload.is_leader)
+    await db.commit()
+    figures = await referral_stats.referral_figures(db, business.id)
+    return AdminPartnerOut(
+        business_id=business.id,
+        name=business.name,
+        promo_code=business.referral_code,
+        is_leader=business.is_leader,
+        rate=partner_rate(business.is_leader),
+        referred_count=figures.registrations,
+        pending_payout=float(figures.balance),
+    )
