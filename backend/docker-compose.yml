@@ -81,11 +81,54 @@ services:
     restart: unless-stopped
     ports:
       - "80:80"
+      - "443:443"
+    volumes:
+      - letsencrypt:/etc/letsencrypt:ro
+      - certbot_www:/var/www/certbot:ro
+      - certbot_state:/var/lib/certbot-state:ro
     depends_on:
       backend:
         condition: service_healthy
+    # Reloads nginx when certbot has renewed a certificate (certbot writes /var/lib/certbot-state/reload).
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        nginx -g 'daemon off;' &
+        pid=$$!
+        last=""
+        while kill -0 $$pid 2>/dev/null; do
+          if [ -f /var/lib/certbot-state/reload ]; then
+            stamp=$$(cat /var/lib/certbot-state/reload)
+            if [ "$$stamp" != "$$last" ]; then
+              nginx -s reload && last="$$stamp"
+            fi
+          fi
+          sleep 60
+        done
+        wait $$pid
+
+  certbot:
+    image: certbot/certbot:latest
+    restart: unless-stopped
+    volumes:
+      - letsencrypt:/etc/letsencrypt
+      - certbot_www:/var/www/certbot
+      - certbot_state:/var/lib/certbot-state
+    # Renews certificates close to expiry every 12 hours. On a real renewal it writes a timestamp that nginx picks up.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        trap exit TERM
+        while :; do
+          certbot renew --webroot -w /var/www/certbot --quiet \
+            --deploy-hook 'date +%s > /var/lib/certbot-state/reload'
+          sleep 12h & wait $$!
+        done
 
 volumes:
   postgres_data:
   redis_data:
   qr_data:
+  letsencrypt:
+  certbot_www:
+  certbot_state:
