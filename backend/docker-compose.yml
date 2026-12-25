@@ -72,6 +72,19 @@ services:
       redis:
         condition: service_healthy
 
+  # Static Mini App + reverse proxy to the backend, in the same network (backend_default).
+  # The build context is the repository root: the Dockerfile copies the Mini App build from backend/crm-mini-app/dist.
+  nginx:
+    build:
+      context: ..
+      dockerfile: nginx/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   redis_data:

@@ -1,0 +1,10 @@
+# Build context of the nginx image is the repository root: keep it small.
+**/node_modules
+**/.venv
+**/__pycache__
+.git
+backups
+*.sql
+.env
+.env.*
+backend/crm-mini-app/src
