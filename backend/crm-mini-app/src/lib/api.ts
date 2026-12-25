@@ -6,16 +6,26 @@ import { API_BASE } from './config'
 // is sent instead. The backend accepts that header only when AUTH_STUB_ENABLED=true, which is never true in production.
 const DEBUG_TELEGRAM_ID = '622855692'
 
-// The signed initData of the running Mini App, or '' outside Telegram.
+// The signed initData of the running Mini App, or '' outside Telegram. Read from the SDK on every call, so a request
+// made before the SDK finished loading cannot cache an empty value.
 export function telegramInitData(): string {
   return window.Telegram?.WebApp?.initData ?? ''
 }
 
-// The auth header(s) for a request made outside apiRequest (the components that stream their own fetch).
-// Same rule as apiRequest: initData inside Telegram, otherwise the dev header.
+// True when the app runs inside the Telegram client (the SDK is present). Only then is initData the auth.
+function insideTelegram(): boolean {
+  return window.Telegram?.WebApp !== undefined
+}
+
+// The auth header(s) for a request. Inside Telegram the signed initData is the only credential: if it is empty the
+// SDK is not ready, and the dev header is NOT substituted (production refuses it, and it would hide the real cause).
+// Outside Telegram (browser development) the dev header is used.
 export function authHeaders(): Record<string, string> {
-  const initData = telegramInitData()
-  return initData !== '' ? { 'X-Telegram-Init-Data': initData } : { 'X-Debug-Telegram-Id': DEBUG_TELEGRAM_ID }
+  if (insideTelegram()) {
+    const initData = telegramInitData()
+    return initData !== '' ? { 'X-Telegram-Init-Data': initData } : {}
+  }
+  return { 'X-Debug-Telegram-Id': DEBUG_TELEGRAM_ID }
 }
 
 export type CampaignStatus = 'draft' | 'scheduled' | 'sending' | 'completed' | 'failed'
@@ -85,6 +95,10 @@ export async function apiRequest<T>(
     init.asTelegramId !== undefined
       ? { Accept: 'application/json', 'X-Debug-Telegram-Id': init.asTelegramId }
       : { Accept: 'application/json', ...authHeaders() }
+  // Inside Telegram a request without initData cannot succeed: say so, instead of sending an anonymous request.
+  if (init.asTelegramId === undefined && insideTelegram() && !('X-Telegram-Init-Data' in headers)) {
+    throw new ApiError('Telegram не передал данные входа. Закройте и откройте приложение заново.', 0)
+  }
   if (init.body !== undefined) headers['Content-Type'] = 'application/json'
 
   let res: Response

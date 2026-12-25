@@ -3,6 +3,10 @@ import { createRoot } from 'react-dom/client'
 import * as Sentry from '@sentry/react'
 import './index.css'
 import App from './App.tsx'
+import { initTelegram } from './telegram'
+
+// Tell Telegram the app is ready (hides the loader) and apply its theme before the first screen renders.
+initTelegram()
 
 // Error monitoring. Without VITE_SENTRY_DSN the SDK does nothing (local development).
 Sentry.init({
