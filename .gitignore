@@ -16,3 +16,6 @@ backups/
 *.dump
 *.partial
 dist/
+
+# Mini App build output: deploy.sh builds it on the server, never commit it
+backend/crm-mini-app/dist/
