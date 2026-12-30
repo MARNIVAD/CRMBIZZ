@@ -21,6 +21,14 @@ html,
 body,
 #root {
   min-height: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+/* Horizontal overscroll is not passed on, so a sideways swipe cannot drag the whole WebView. */
+html,
+body {
+  overscroll-behavior-x: none;
 }
 
 body {
@@ -85,4 +93,238 @@ button:disabled {
 
 a {
   color: var(--tg-theme-link-color);
+}
+
+/* Dark UI tokens for the app's own components (metric cards, tab bar, banners). Telegram-ui controls keep following the Telegram theme. */
+:root {
+  --ui-surface: #181c24;
+  --ui-border: rgba(255, 255, 255, 0.08);
+  --ui-text: #f2f4f8;
+  --ui-muted: #9aa3b2;
+  --ui-accent: #3b82f6;
+  --ui-danger: #ff6b6b;
+  --ui-radius: 14px;
+  --ui-radius-sm: 12px;
+  --ui-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --ui-tabbar-height: 64px;
+}
+
+.ui-card {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 8px 16px;
+  padding: 16px;
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  color: var(--ui-text);
+}
+
+.ui-card-label {
+  color: var(--ui-muted);
+  font-size: 13px;
+}
+
+.ui-card-value {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ui-text);
+}
+
+.ui-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ui-row-value {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* One line, cut with an ellipsis: a long link never wraps and leaves a dangling symbol. */
+.ui-ellipsis {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: monospace;
+  font-size: 14px;
+}
+
+.ui-page-header {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 16px 16px 8px;
+}
+
+.ui-page-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.ui-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 16px;
+  padding: 10px 12px;
+  border-radius: var(--ui-radius-sm);
+  background: rgba(255, 107, 107, 0.12);
+  border: 1px solid rgba(255, 107, 107, 0.4);
+  font-size: 14px;
+}
+
+.ui-banner-text {
+  min-width: 0;
+  color: var(--ui-danger);
+}
+
+.ui-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 0 16px 8px;
+}
+
+.ui-tile {
+  min-height: 56px;
+  padding: 12px;
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  color: var(--ui-text);
+  font-weight: 600;
+  text-align: left;
+}
+
+/* Fixed bottom tab bar. The safe-area inset keeps it clear of the iPhone home indicator. */
+.ui-tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 100;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  padding: 6px 6px calc(6px + var(--ui-safe-bottom));
+  background: var(--ui-surface);
+  border-top: 1px solid var(--ui-border);
+}
+
+.ui-tab {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: var(--ui-radius-sm);
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: 11px;
+}
+
+.ui-tab[aria-current='page'] {
+  color: var(--ui-accent);
+  background: rgba(59, 130, 246, 0.14);
+}
+
+.ui-tab-icon {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.ui-tab-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-card-stack {
+  display: grid;
+  gap: 10px;
+  padding: 8px 16px;
+}
+
+.ui-skeleton {
+  height: 72px;
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  opacity: 0.6;
+}
+
+/* Empty block at the end of a tab screen: keeps the last content above the fixed tab bar and the home indicator. */
+.ui-tabbar-spacer {
+  height: calc(var(--ui-tabbar-height) + var(--ui-safe-bottom) + 8px);
+}
+
+/* Badges for the 4-digit codes: PART (partner) and KASSA (till). Display only: the prefix is never typed. */
+.ui-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+}
+
+.ui-badge-part {
+  background: var(--ui-accent);
+}
+
+.ui-badge-kassa {
+  background: #34c759;
+}
+
+/* Tariffs screen: progress bar, slider and badges (dark UI, same tokens as the rest). */
+.ui-progress {
+  position: relative;
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--ui-border);
+  overflow: hidden;
+}
+
+.ui-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ui-accent);
+  transition: width 0.3s ease;
+}
+
+.ui-slider {
+  width: 100%;
+  accent-color: var(--ui-accent);
+  margin: 4px 0;
+}
+
+.ui-slider-labels {
+  display: flex;
+  justify-content: space-between;
+  color: var(--ui-muted);
+  font-size: 11px;
+}
+
+.ui-badge-warn {
+  background: #f59e0b;
+}
+
+.ui-badge-danger {
+  background: var(--ui-danger);
 }

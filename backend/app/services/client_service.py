@@ -16,12 +16,12 @@ from app.core.exceptions import (
     BusinessNotFound,
     ClientAlreadyExists,
     ClientNotFound,
-    QrRegistrationClosed,
 )
 from app.models.base import utcnow
 from app.models.business import Business, Tariff
 from app.models.client import Client, ClientSource
 from app.schemas.client import ClientCreate, ClientUpdate
+from app.core.tariff_grid import DEFAULT_CLIENT_LIMIT, step_for_limit
 from app.services.codes import random_code
 
 PROMO_CODE_LENGTH = 8
@@ -32,10 +32,13 @@ ACTIVITY_WINDOW = timedelta(days=90)
 # From this many undeliverable messages on, a client no longer counts as active.
 MAX_BOUNCES = 3
 
+# Client limit per stored tariff, taken from the single source of truth (tariff_grid). Keys are the stored enum values,
+# so existing businesses keep working without a migration:
+#   FREE and START -> the first step (200), BUSINESS -> the 2500 step (what the old BUSINESS plan was priced at).
 TARIFF_CLIENT_LIMITS: dict[Tariff, int] = {
-    Tariff.FREE: 50,
-    Tariff.START: 300,
-    Tariff.BUSINESS: 2000,
+    Tariff.FREE: DEFAULT_CLIENT_LIMIT,
+    Tariff.START: step_for_limit(200).limit,
+    Tariff.BUSINESS: step_for_limit(2500).limit,
 }
 
 
@@ -167,10 +170,10 @@ async def create_client(db: AsyncSession, business_id: uuid.UUID, data: ClientCr
     if business is None:
         raise BusinessNotFound()
 
-    tariff = effective_tariff(business)
-    limit = TARIFF_CLIENT_LIMITS[tariff]
+    # One client-base rule for the whole product: the grid's default limit (see client_limit / tariff_grid).
+    limit = DEFAULT_CLIENT_LIMIT
     if await count_active_clients(db, business_id) >= limit:
-        raise BusinessLimitExceeded(tariff.value, limit)
+        raise BusinessLimitExceeded(effective_tariff(business).value, limit)
 
     return await insert_client(db, business_id, data.model_dump())
 
@@ -215,7 +218,7 @@ async def register_via_qr(
 
     Returns ``(client, business, is_new)``. Raises:
         BusinessNotFound: unknown token or deactivated business (same answer: nothing is leaked).
-        QrRegistrationClosed / ClientAlreadyExists: see ``register_telegram_client``.
+        ClientAlreadyExists: see ``register_telegram_client``.
     """
     business = await db.scalar(select(Business).where(Business.qr_token == qr_token))
     if business is None or not business.is_active:
@@ -247,7 +250,6 @@ async def register_telegram_client(
     Returns ``(client, is_new)``.
 
     Raises:
-        QrRegistrationClosed: tariff client limit reached.
         ClientAlreadyExists: telegram_id taken by another client of this business (409).
     """
     client = await _find_by_telegram_id(db, business.id, telegram_id)
@@ -264,9 +266,8 @@ async def register_telegram_client(
         await db.flush()
         return client, False
 
-    if await count_active_clients(db, business.id) >= TARIFF_CLIENT_LIMITS[effective_tariff(business)]:
-        raise QrRegistrationClosed()
-
+    # At the client limit the new client is still saved: only mass mailings and new promo codes are blocked
+    # (see client_limit). The owner is pointed to the tariffs from there, not from the QR screen.
     client = await insert_client(
         db,
         business.id,

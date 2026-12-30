@@ -23,6 +23,7 @@ from app.schemas.campaign import (
 )
 from app.services import campaign_service
 from app.services.subscription import ensure_active_subscription
+from app.services.client_limit import client_limit_state, ensure_can_send_or_issue
 
 logger = logging.getLogger(__name__)
 
@@ -104,6 +105,9 @@ async def send_campaign(campaign_id: uuid.UUID, business: CurrentBusiness, db: D
     if the queue is down the status is rolled back to what it was, so the owner can simply retry.
     """
     ensure_active_subscription(business)  # before the status changes: an expired owner must not start a send
+    # A mass mailing needs room in the active base: at 100% of the limit it is refused, the owner goes to tariffs.
+    state = await client_limit_state(db, business.id)
+    ensure_can_send_or_issue(state)
     campaign, previous_status = await campaign_service.start_campaign(db, business.id, campaign_id)
     await db.commit()
 

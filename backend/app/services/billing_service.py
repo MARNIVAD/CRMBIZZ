@@ -18,6 +18,7 @@ from app.core.exceptions import (
     InvoiceNotFound,
 )
 from app.models.base import utcnow
+from app.core.tariff_grid import step_for_limit
 from app.models.business import Business, Tariff
 from app.models.invoice import Invoice, InvoiceStatus, Provider
 from app.schemas.payment import AdminAction, AdminVerify, PaymentCreate
@@ -32,10 +33,22 @@ PROVIDER_CURRENCY: dict[Provider, str] = {
     Provider.BANK_TRANSFER_VIETNAM: "VND",
 }
 
-# Price per 30 days. PLACEHOLDER numbers: replace with real pricing before launch.
+# Price per 30 days. RUB is taken from the tariff grid (the single source of truth, app/core/tariff_grid.py):
+#   Tariff.START    -> the 200 step, 990 RUB
+#   Tariff.BUSINESS -> the 2500 step, 2990 RUB
+# VND and USDT are not in the grid (the grid is in RUB only). They stay as they were and are NOT re-priced here.
+# XTR (Telegram Stars) is removed: the provider is a placeholder and Telegram Stars is not part of the product.
 PRICES: dict[Tariff, dict[str, Decimal]] = {
-    Tariff.START: {"RUB": Decimal("990"), "VND": Decimal("250000"), "USDT": Decimal("10"), "XTR": Decimal("500")},
-    Tariff.BUSINESS: {"RUB": Decimal("2990"), "VND": Decimal("750000"), "USDT": Decimal("30"), "XTR": Decimal("1500")},
+    Tariff.START: {
+        "RUB": step_for_limit(200).monthly_price,
+        "VND": Decimal("250000"),
+        "USDT": Decimal("10"),
+    },
+    Tariff.BUSINESS: {
+        "RUB": step_for_limit(2500).monthly_price,
+        "VND": Decimal("750000"),
+        "USDT": Decimal("30"),
+    },
 }
 
 _BASE_PERIOD_DAYS = 30

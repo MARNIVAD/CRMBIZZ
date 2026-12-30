@@ -14,12 +14,17 @@ import { Partner } from './components/Partner'
 import { Referral } from './components/Referral'
 import { StatsDashboard } from './components/StatsDashboard'
 import { TutorialModal } from './components/TutorialModal'
+import { BottomTabBar } from './components/BottomTabBar'
+import { Tariffs } from './components/Tariffs'
+import { PartnerCodeAttach } from './components/PartnerCodeAttach'
 import { probeIsAdmin } from './lib/admin'
 import { fetchMyBusiness } from './lib/business'
+import { parentPath, useTelegramBackButton } from './lib/backButton'
 import { navigate, usePath } from './lib/router'
 
 const CAMPAIGN_DETAILS = /^\/campaigns\/([0-9a-f-]{36})$/i
-const linkStyle = { font: 'inherit', color: 'var(--tgui--link_color)', background: 'none', border: 0, padding: 0, cursor: 'pointer' } as const
+// Screens that show the bottom tab bar: the five main sections and the home screen.
+const TAB_SCREENS = ['/', '/clients', '/campaigns', '/journal', '/partner', '/tariffs']
 
 // Shown only to the platform admin: the probe is a real admin request (200 = admin, 403 = not).
 function useIsAdmin(): boolean {
@@ -56,16 +61,16 @@ function Screen({ path, isAdmin, hasBusiness }: { path: string; isAdmin: boolean
   if (hasBusiness === null) return null
   if (!hasBusiness) {
     return (
-      <nav style={{ display: 'flex', gap: 16, padding: '16px' }}>
-        <button type="button" onClick={() => navigate('/register')} style={linkStyle}>
-          Регистрация →
+      <div className="ui-tiles" style={{ paddingTop: 16 }}>
+        <button type="button" className="ui-tile" onClick={() => navigate('/register')}>
+          Регистрация
         </button>
         {isAdmin && (
-          <button type="button" onClick={() => navigate('/admin')} style={linkStyle}>
-            Админка →
+          <button type="button" className="ui-tile" onClick={() => navigate('/admin')}>
+            Админка
           </button>
         )}
-      </nav>
+      </div>
     )
   }
   if (path === '/campaigns') return <CampaignsList />
@@ -76,33 +81,28 @@ function Screen({ path, isAdmin, hasBusiness }: { path: string; isAdmin: boolean
   if (path === '/referral') return <Referral />
   if (path === '/partner') return <Partner />
   if (path === '/referral-links') return <ReferralLinks />
+  if (path === '/tariffs') return <Tariffs />
   const details = CAMPAIGN_DETAILS.exec(path)
   if (details !== null) return <CampaignDetails id={details[1]} />
+  // The home screen: the metrics, then the sections that are not in the bottom tab bar as a two-column grid.
+  // A grid of tiles replaces the old horizontal row of links, which could only be reached by scrolling sideways.
   return (
     <>
-      <nav style={{ display: 'flex', gap: 16, padding: '16px 16px 0' }}>
-        <button type="button" onClick={() => navigate('/campaigns')} style={linkStyle}>
-          Кампании →
+      <StatsDashboard />
+      <PartnerCodeAttach />
+      <div className="ui-tiles" style={{ paddingTop: 8 }}>
+        <button type="button" className="ui-tile" onClick={() => navigate('/referral-links')}>
+          Привлечение клиентов
         </button>
-        <button type="button" onClick={() => navigate('/journal')} style={linkStyle}>
-          Журнал →
-        </button>
-        <button type="button" onClick={() => navigate('/referral')} style={linkStyle}>
-          Рефералка →
-        </button>
-        <button type="button" onClick={() => navigate('/partner')} style={linkStyle}>
-          Партнерам →
-        </button>
-        <button type="button" onClick={() => navigate('/referral-links')} style={linkStyle}>
-          Привлечение →
+        <button type="button" className="ui-tile" onClick={() => navigate('/referral')}>
+          Рефералка
         </button>
         {isAdmin && (
-          <button type="button" onClick={() => navigate('/admin')} style={linkStyle}>
-            Админка →
+          <button type="button" className="ui-tile" onClick={() => navigate('/admin')}>
+            Админка
           </button>
         )}
-      </nav>
-      <StatsDashboard />
+      </div>
       <ClientsList />
     </>
   )
@@ -112,9 +112,13 @@ function App() {
   const path = usePath()
   const isAdmin = useIsAdmin()
   const hasBusiness = useHasBusiness(path)
+  useTelegramBackButton(parentPath(path))
+  // The tab bar appears only once the user has a business: an unregistered user has nothing to navigate to.
+  const showTabs = hasBusiness === true && TAB_SCREENS.includes(path)
   return (
     <AppRoot>
       <Screen path={path} isAdmin={isAdmin} hasBusiness={hasBusiness} />
+      {showTabs && <BottomTabBar path={path} />}
       <TutorialModal />
     </AppRoot>
   )

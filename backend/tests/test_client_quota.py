@@ -27,7 +27,7 @@ RECENT = NOW - timedelta(days=10)  # inside the 90-day window
 OLD = NOW - timedelta(days=200)  # outside the window
 
 
-def test_get_client_limit_matches_the_tariff_table() -> None:
+def test_get_client_limit_matches_the_stored_tariff_limits() -> None:
     assert get_client_limit(Tariff.FREE) == TARIFF_CLIENT_LIMITS[Tariff.FREE]
     assert get_client_limit(Tariff.START) == TARIFF_CLIENT_LIMITS[Tariff.START]
     assert get_client_limit(Tariff.BUSINESS) == TARIFF_CLIENT_LIMITS[Tariff.BUSINESS]

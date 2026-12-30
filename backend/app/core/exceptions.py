@@ -195,6 +195,49 @@ class PromoCodeAlreadyRedeemed(AppException):
     default_detail = "Promo code has already been redeemed"
 
 
+class NumericCodeInvalid(AppException):
+    """The typed code is not exactly 4 digits (after removing a PART-/KASSA- prefix of the right type)."""
+
+    status_code = 400
+    code = "numeric_code_invalid"
+    default_detail = "Код должен состоять из 4 цифр"
+
+
+class BusinessCodeNotFound(AppException):
+    """No such kassa code in this business (also: a code of another business, which looks the same)."""
+
+    status_code = 404
+    code = "business_code_not_found"
+    default_detail = "Код не найден"
+
+
+class BusinessCodeAlreadyRedeemed(AppException):
+    status_code = 409
+    code = "business_code_already_redeemed"
+    default_detail = "Код уже погашен"
+
+
+class PartnerCodeNotFound(AppException):
+    """No active partner business owns this PART-XXXX code."""
+
+    status_code = 400
+    code = "partner_code_not_found"
+    default_detail = "Партнёрский код не найден"
+
+
+class ClientLimitReached(AppException):
+    """The active client base has reached the limit: no new mass mailing and no new promo codes until the tariff is raised."""
+
+    status_code = 409
+    code = "client_limit_reached"
+    default_detail = "Активная база достигла лимита. Перейдите в Тарифы, чтобы расширить базу."
+
+    def __init__(self, limit: int, active: int) -> None:
+        super().__init__(self.default_detail)
+        self.limit = limit
+        self.active = active
+
+
 class TaskQueueUnavailable(AppException):
     """The Celery broker (Redis) can't be reached, so background work can't be started."""
 

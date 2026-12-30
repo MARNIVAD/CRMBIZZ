@@ -1,6 +1,6 @@
 """POST /clients is refused with 403 once the active clients fill the tariff quota.
 
-The owner is on the FREE tariff (limit from TARIFF_CLIENT_LIMITS). The quota is filled with active clients
+The limit is the grid default (DEFAULT_CLIENT_LIMIT, one rule for the whole product). The quota is filled with active clients
 written straight to the DB; an archived client must not block the next creation. PostgreSQL only (see conftest.py).
 """
 
@@ -17,7 +17,7 @@ from sqlalchemy import select
 from app.models.base import utcnow
 from app.models.business import Business, Tariff
 from app.models.client import Client
-from app.services.subscription import get_client_limit
+from app.core.tariff_grid import DEFAULT_CLIENT_LIMIT
 from tests.promo_helpers import API, make_owner, needs_db
 
 
@@ -72,7 +72,7 @@ async def _fill_quota(headers: dict[str, str], *, active: int, archived: int = 0
 @needs_db
 async def test_creating_a_client_over_the_active_quota_is_refused(http: httpx.AsyncClient) -> None:
     headers = await make_owner(http)
-    await _fill_quota(headers, active=get_client_limit(Tariff.FREE))
+    await _fill_quota(headers, active=DEFAULT_CLIENT_LIMIT)
 
     resp = await http.post(f"{API}/clients", json={"first_name": "Over"}, headers=headers)
 
@@ -84,7 +84,7 @@ async def test_creating_a_client_over_the_active_quota_is_refused(http: httpx.As
 async def test_archived_clients_do_not_block_a_new_one(http: httpx.AsyncClient) -> None:
     headers = await make_owner(http)
     # One free slot left: the archived and bounced clients must not take it (counting them would refuse the client).
-    await _fill_quota(headers, active=get_client_limit(Tariff.FREE) - 1, archived=5, bounced=5)
+    await _fill_quota(headers, active=DEFAULT_CLIENT_LIMIT - 1, archived=5, bounced=5)
 
     resp = await http.post(f"{API}/clients", json={"first_name": "Fits"}, headers=headers)
 
