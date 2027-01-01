@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button, Caption, Input, Section } from '@telegram-apps/telegram-ui'
 import { PROMO_CODE_LENGTH, normalizeCode, redeemPromo, type RedeemResult, type RedeemSuccess } from '../lib/promoRedeem'
+import { KassaCodeRedeem } from './KassaCodeRedeem'
 
 const HISTORY_SIZE = 5
 
@@ -72,6 +73,8 @@ export function PromoRedeem() {
   }
 
   return (
+    <>
+    <KassaCodeRedeem />
     <Section header="Погасить промокод">
       <form onSubmit={submit} noValidate style={{ padding: '12px 16px', display: 'grid', gap: 12 }}>
         <Input
@@ -120,5 +123,6 @@ export function PromoRedeem() {
         </div>
       )}
     </Section>
+    </>
   )
 }

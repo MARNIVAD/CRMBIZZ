@@ -19,12 +19,13 @@ import uuid
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.models.base import utcnow
 from app.models.business import Business
-from app.models.invoice import Invoice
+from app.models.invoice import Invoice, InvoiceStatus
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +33,9 @@ _CENT = Decimal("0.01")
 
 # Commission period: this many months counted from the moment the business was attached to the partner.
 COMMISSION_PERIOD_MONTHS = 12
+# MVP rule: a partner is paid for at most this many commission accruals per business (the "12 payments" cap).
+# The 13th and later paid invoices of the same business earn 0. Counted on invoices, not on payout requests.
+MAX_COMMISSIONS_PER_BUSINESS = 12
 _DAYS_PER_MONTH = 30
 # Partner rates (percent of the amount the client actually pays).
 LEADER_REWARD_PERCENT = 30.0
@@ -66,6 +70,27 @@ def months_since(registered_at: datetime, now: datetime) -> float:
     return (now - registered_at).total_seconds() / 86400 / _DAYS_PER_MONTH
 
 
+async def commissions_accrued(db: AsyncSession, partner_id: uuid.UUID, business_id: uuid.UUID) -> int:
+    """How many paid invoices of ``business_id`` already carry a commission for ``partner_id``.
+
+    This is the (partner, business) pair the 12-payment cap counts. Only invoices that already have
+    ``commission_amount`` set are counted, so the current invoice (not yet calculated) is not included.
+    """
+    # The business is attached to one partner (``referred_by_id``), so the pair is: this business, while it is
+    # attached to this partner. Once it is attached elsewhere the count for this partner is no longer its own.
+    count = await db.scalar(
+        select(func.count(Invoice.id))
+        .join(Business, Business.id == Invoice.business_id)
+        .where(
+            Invoice.business_id == business_id,
+            Business.referred_by_id == partner_id,
+            Invoice.status == InvoiceStatus.PAID,
+            Invoice.commission_amount.is_not(None),
+        )
+    )
+    return int(count or 0)
+
+
 async def calculate_and_save_commission(db: AsyncSession, invoice_id: uuid.UUID) -> Decimal | None:
     """Store the referrer's commission on a paid invoice. Returns it, or None if nothing is owed.
 
@@ -98,6 +123,12 @@ async def calculate_and_save_commission(db: AsyncSession, invoice_id: uuid.UUID)
             f"Referral commission skipped: {months_passed:.1f} months passed for business {referral_business.id}"
         )
         return None
+
+    # 12-payment cap: the 13th and later paid invoices of this business earn nothing for the partner.
+    if await commissions_accrued(db, referrer.id, referral_business.id) >= MAX_COMMISSIONS_PER_BUSINESS:
+        invoice.commission_amount = Decimal("0.00")
+        await db.flush()
+        return invoice.commission_amount
 
     paid_amount = amount_actually_paid(invoice.amount, referral_business.discount_ends_at, paid_at)
     invoice.commission_amount = commission_for(paid_amount, partner_rate(referrer.is_leader))

@@ -20,6 +20,14 @@ export interface TelegramWebApp {
   setHeaderColor?: (color: string) => void
   setBackgroundColor?: (color: string) => void
   onEvent?: (event: string, handler: () => void) => void
+  // Telegram's own back arrow in the header: shown only while a screen has a parent.
+  BackButton?: {
+    isVisible: boolean
+    show: () => void
+    hide: () => void
+    onClick: (handler: () => void) => void
+    offClick: (handler: () => void) => void
+  }
 }
 
 declare global {
