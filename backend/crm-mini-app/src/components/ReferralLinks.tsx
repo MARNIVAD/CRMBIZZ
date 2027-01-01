@@ -1,26 +1,25 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Button, Caption, Card, List, Section, Text, Title } from '@telegram-apps/telegram-ui'
+import { Button, Caption, List, Section } from '@telegram-apps/telegram-ui'
 import { errorText, isAbort } from '../lib/api'
 import { copyToClipboard } from '../lib/referral'
 import {
   downloadBlob,
   fetchReferralLink,
-  shortenLink,
   svgDataUri,
   svgToPngBlob,
   type ReferralLinkOverview,
 } from '../lib/referralLinks'
-import { navigate } from '../lib/router'
+import { ErrorBanner } from './ErrorBanner'
+import { PageHeader } from './PageHeader'
 
-const cardStyle = { padding: 16, margin: '8px 16px' } as const
 const TOAST_MS = 1800
 
 // Grey bars shown while the overview loads.
 function Skeleton() {
   return (
-    <div style={{ padding: '8px 16px', display: 'grid', gap: 10 }} aria-label="Загрузка">
+    <div className="ui-card-stack" aria-label="Загрузка">
       {[0, 1, 2].map((i) => (
-        <div key={i} style={{ height: 72, borderRadius: 12, background: 'var(--tgui--divider)', opacity: 0.6 }} />
+        <div key={i} className="ui-skeleton" />
       ))}
     </div>
   )
@@ -86,64 +85,60 @@ export function ReferralLinks() {
 
   return (
     <List>
-      <div style={{ padding: '24px 16px 8px' }}>
-        <Button size="s" mode="plain" onClick={() => navigate('/')}>
-          ← На главную
-        </Button>
-        <Title level="1" weight="1">
-          Привлечение клиентов
-        </Title>
-      </div>
+      <PageHeader title="Привлечение клиентов" />
 
       {loading && <Skeleton />}
 
-      {!loading && error !== null && (
-        <Card style={cardStyle}>
-          <Caption style={{ color: 'red' }}>{error}</Caption>{' '}
-          <Button size="s" mode="plain" onClick={retry}>
-            Повторить
-          </Button>
-        </Card>
-      )}
+      {!loading && error !== null && <ErrorBanner message={error} onRetry={retry} />}
 
       {!loading && error === null && data !== null && (
         <>
           <Section header="Ваша ссылка">
-            <Card style={cardStyle}>
-              <Text style={{ wordBreak: 'break-all' }}>{shortenLink(data.referral_link)}</Text>
-              <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div className="ui-card">
+              {/* One line, cut with an ellipsis: the link never wraps onto a second line with a dangling symbol. */}
+              <span className="ui-ellipsis" title={data.referral_link}>
+                {data.referral_link}
+              </span>
+              <div className="ui-row">
                 <Button size="s" onClick={() => void copy()}>
                   Копировать
                 </Button>
                 {toast !== null && <Caption>{toast}</Caption>}
               </div>
-            </Card>
+            </div>
           </Section>
 
           <Section header="QR-код">
-            <Card style={{ ...cardStyle, display: 'grid', justifyItems: 'center', gap: 12 }}>
+            <div className="ui-card" style={{ justifyItems: 'center' }}>
               <img
                 src={svgDataUri(data.qr_code_svg)}
                 alt={`QR-код бизнеса ${data.business_name}`}
                 width={220}
                 height={220}
-                style={{ background: '#ffffff', borderRadius: 8 }}
+                style={{ background: '#ffffff', borderRadius: 12 }}
               />
               <Button size="s" onClick={() => void downloadPng()}>
                 Скачать PNG
               </Button>
               {downloadError !== null && <Caption style={{ color: 'red' }}>{downloadError}</Caption>}
-            </Card>
+            </div>
           </Section>
 
           <Section header="Статистика">
-            <Card style={cardStyle}>
-              <Text>Переходов: {data.stats.total_clicks}</Text>
-              <br />
-              <Text>Клиентов: {data.stats.total_clients}</Text>
-              <br />
-              <Text>Конверсия: {data.stats.conversion_rate}%</Text>
-            </Card>
+            <div className="ui-card">
+              <div className="ui-row">
+                <span className="ui-card-label">Переходов</span>
+                <span className="ui-row-value">{data.stats.total_clicks}</span>
+              </div>
+              <div className="ui-row">
+                <span className="ui-card-label">Клиентов</span>
+                <span className="ui-row-value">{data.stats.total_clients}</span>
+              </div>
+              <div className="ui-row">
+                <span className="ui-card-label">Конверсия</span>
+                <span className="ui-row-value">{data.stats.conversion_rate}%</span>
+              </div>
+            </div>
           </Section>
         </>
       )}

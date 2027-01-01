@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Button, Caption, List, Section, Select, Text, Title } from '@telegram-apps/telegram-ui'
+import { Button, Caption, List, Section, Select, Text } from '@telegram-apps/telegram-ui'
 import { apiRequest, errorText, isAbort, type Campaign, type CampaignSendResult } from '../lib/api'
 import { STATUS_FILTERS, filterCampaigns, newestFirst, paginate, type StatusFilter } from '../lib/campaigns'
 import { navigate } from '../lib/router'
@@ -7,6 +7,8 @@ import { SubscriptionExpiredModal } from './SubscriptionExpiredModal'
 import { isSubscriptionExpired } from '../lib/subscription'
 import { headStyle } from '../lib/tableStyles'
 import { CampaignRow } from './CampaignRow'
+import { ErrorBanner } from './ErrorBanner'
+import { PageHeader } from './PageHeader'
 
 const note = { padding: '8px 16px' } as const
 
@@ -67,14 +69,14 @@ export function CampaignsList() {
   return (
     <List>
       <SubscriptionExpiredModal open={expired} onClose={() => setExpired(false)} />
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '24px 16px 8px' }}>
-        <Title level="1" weight="1">
-          Кампании
-        </Title>
-        <Button size="m" onClick={() => navigate('/campaigns/new')}>
-          Создать кампанию
-        </Button>
-      </div>
+      <PageHeader
+        title="Кампании"
+        action={
+          <Button size="m" onClick={() => navigate('/campaigns/new')}>
+            Создать кампанию
+          </Button>
+        }
+      />
 
       <Section header="Фильтр">
         <Select
@@ -98,14 +100,7 @@ export function CampaignsList() {
           <Caption>Загрузка…</Caption>
         </div>
       )}
-      {!loading && error !== null && (
-        <div style={note}>
-          <Caption style={{ color: 'red' }}>{error}</Caption>{' '}
-          <Button size="s" mode="plain" onClick={reload}>
-            Повторить
-          </Button>
-        </div>
-      )}
+      {!loading && error !== null && <ErrorBanner message={error} onRetry={reload} />}
       {actionError !== null && (
         <div style={note}>
           <Caption style={{ color: 'red' }}>{actionError}</Caption>
@@ -162,6 +157,7 @@ export function CampaignsList() {
           Вперёд
         </Button>
       </div>
+      <div className="ui-tabbar-spacer" />
     </List>
   )
 }

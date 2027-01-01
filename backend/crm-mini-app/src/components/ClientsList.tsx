@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Button, Caption, Cell, List, Section, Text, Title } from '@telegram-apps/telegram-ui'
+import { Button, Caption, Cell, List, Section, Text } from '@telegram-apps/telegram-ui'
 import { authHeaders, downloadCsv } from '../lib/api'
 import { API_BASE } from '../lib/config'
 import { navigate } from '../lib/router'
 import { SubscriptionExpiredModal } from './SubscriptionExpiredModal'
+import { ErrorBanner } from './ErrorBanner'
+import { PageHeader } from './PageHeader'
 import { isSubscriptionExpired } from '../lib/subscription'
 
 // Same shape as the backend's GET /api/v1/clients (only the fields shown here).
@@ -75,6 +77,8 @@ function StatusBadge({ status }: { status: ClientStatus }) {
 export function ClientsList() {
   const [page, setPage] = useState<ClientsPage | null>(null)
   const [offset, setOffset] = useState(0)
+  // Bumped by "Повторить": a new attempt number re-runs the request for the current page.
+  const [attempt, setAttempt] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
@@ -94,6 +98,7 @@ export function ClientsList() {
           setError(LOAD_ERROR)
           return
         }
+        setError(null)
         setPage((await res.json()) as ClientsPage)
       })
       .catch(() => {
@@ -105,12 +110,19 @@ export function ClientsList() {
       })
 
     return () => controller.abort()
-  }, [offset])
+  }, [offset, attempt])
 
+  // Changing the page clears the old error, so a failure on one page never sticks to the next.
   const goTo = (nextOffset: number) => {
     setLoading(true)
     setError(null)
     setOffset(Math.max(0, nextOffset))
+  }
+
+  const retry = () => {
+    setLoading(true)
+    setError(null)
+    setAttempt((value) => value + 1)
   }
 
   const total = page?.total ?? 0
@@ -134,17 +146,13 @@ export function ClientsList() {
   return (
     <List>
       <SubscriptionExpiredModal open={expired} onClose={() => setExpired(false)} />
-      <div className="px-4 pt-6 pb-2">
-        <Title level="1" weight="1">
-          Клиенты
-        </Title>
-      </div>
+      <PageHeader title="Клиенты" backHome={false} />
 
       <div style={{ padding: '0 16px 8px', display: 'grid', gap: 8 }}>
         <Button mode="bezeled" size="m" stretched disabled={exporting} onClick={() => void exportClients()}>
           {exporting ? 'Экспорт…' : 'Экспорт CSV'}
         </Button>
-        {exportError !== null && <Caption style={{ color: 'red' }}>{exportError}</Caption>}
+        {exportError !== null && <ErrorBanner message={exportError} onRetry={() => void exportClients()} />}
       </div>
 
       {loading && (
@@ -153,11 +161,7 @@ export function ClientsList() {
         </div>
       )}
 
-      {!loading && error !== null && (
-        <div className="px-4 pt-2">
-          <Caption style={{ color: 'red' }}>{error}</Caption>
-        </div>
-      )}
+      {!loading && error !== null && <ErrorBanner message={error} onRetry={retry} />}
 
       {!loading && error === null && page !== null && page.items.length === 0 && (
         <div style={{ textAlign: 'center', padding: '32px 24px', display: 'grid', justifyItems: 'center', gap: 12 }}>
@@ -189,6 +193,7 @@ export function ClientsList() {
           Вперёд
         </Button>
       </div>
+      <div className="ui-tabbar-spacer" />
     </List>
   )
 }

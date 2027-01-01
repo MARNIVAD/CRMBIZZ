@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Button, Caption, Card, List, Section, Text, Title } from '@telegram-apps/telegram-ui'
+import { Button, Caption, List, Section, Text } from '@telegram-apps/telegram-ui'
 import { errorText, isAbort } from '../lib/api'
-import { navigate } from '../lib/router'
 import { fetchPartnerStats, fetchPartnerTransactions, formatMoney, type PartnerStats, type PartnerTransaction } from '../lib/partner'
+import { ErrorBanner } from './ErrorBanner'
+import { PageHeader } from './PageHeader'
 
 const PAGE_SIZE = 20
-const cardStyle = { padding: 16, margin: '8px 16px' } as const
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC' })
 
 function formatDate(iso: string | null): string {
@@ -14,21 +14,43 @@ function formatDate(iso: string | null): string {
   return Number.isNaN(date.getTime()) ? '—' : dateFormat.format(date)
 }
 
+// One metric block: the label and its value on their own lines, never joined into one sentence.
+function MetricRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="ui-row">
+      <span className="ui-card-label">{label}</span>
+      <span className="ui-row-value">{value}</span>
+    </div>
+  )
+}
+
 // Partner dashboard: what the partner has earned, what is still to be paid out, and the commission transactions.
 export function Partner() {
   const [stats, setStats] = useState<PartnerStats | null>(null)
   const [items, setItems] = useState<PartnerTransaction[]>([])
   const [total, setTotal] = useState(0)
   const [offset, setOffset] = useState(0)
+  // Bumped by "Повторить": a new attempt number re-runs the requests.
+  const [attempt, setAttempt] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  // The stats and the first page load together; a page change reloads only the list.
+  // The figures load once per attempt: a page change does not request them again.
   useEffect(() => {
     const controller = new AbortController()
-    Promise.all([fetchPartnerStats(controller.signal), fetchPartnerTransactions(PAGE_SIZE, 0, controller.signal)])
-      .then(([figures, page]) => {
-        setStats(figures)
+    fetchPartnerStats(controller.signal)
+      .then((figures) => setStats(figures))
+      .catch((e: unknown) => {
+        if (!isAbort(e)) setError(errorText(e))
+      })
+    return () => controller.abort()
+  }, [attempt])
+
+  // The transactions of the current page.
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchPartnerTransactions(PAGE_SIZE, offset, controller.signal)
+      .then((page) => {
         setItems(page.items)
         setTotal(page.total)
         setError(null)
@@ -40,19 +62,19 @@ export function Partner() {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [])
+  }, [offset, attempt])
 
+  // Changing the page clears the old error, so a failure on one page never sticks to the next.
   const goTo = (nextOffset: number) => {
     setLoading(true)
     setError(null)
     setOffset(Math.max(0, nextOffset))
-    fetchPartnerTransactions(PAGE_SIZE, Math.max(0, nextOffset))
-      .then((page) => {
-        setItems(page.items)
-        setTotal(page.total)
-      })
-      .catch((e: unknown) => setError(errorText(e)))
-      .finally(() => setLoading(false))
+  }
+
+  const retry = () => {
+    setLoading(true)
+    setError(null)
+    setAttempt((value) => value + 1)
   }
 
   const hasPrev = offset > 0
@@ -60,14 +82,7 @@ export function Partner() {
 
   return (
     <List>
-      <div style={{ padding: '24px 16px 8px' }}>
-        <Button size="s" mode="plain" onClick={() => navigate('/')}>
-          ← На главную
-        </Button>
-        <Title level="1" weight="1">
-          Партнерам
-        </Title>
-      </div>
+      <PageHeader title="Партнерам" />
 
       {loading && stats === null && (
         <div style={{ padding: '8px 16px' }}>
@@ -75,49 +90,42 @@ export function Partner() {
         </div>
       )}
 
-      {error !== null && (
-        <div style={{ padding: '8px 16px' }}>
-          <Caption style={{ color: 'red' }}>{error}</Caption>
-        </div>
-      )}
+      {!loading && error !== null && <ErrorBanner message={error} onRetry={retry} />}
 
       {stats !== null && (
         <Section header="Статистика">
-          <Card style={cardStyle}>
-            <Text>Заработано всего</Text>
-            <Title level="2" weight="1">
-              {formatMoney(stats.total_earned)}
-            </Title>
-          </Card>
-          <Card style={cardStyle}>
-            <Text>К выплате в этом месяце</Text>
-            <Title level="2" weight="1">
-              {formatMoney(stats.pending_payout)}
-            </Title>
-          </Card>
-          <Card style={cardStyle}>
-            <Text>Привлечено клиентов: {stats.total_referred_clients}</Text>
-            <Text>Ваша ставка: {stats.my_rate}%</Text>
-          </Card>
+          <div className="ui-card">
+            <span className="ui-card-label">Заработано всего</span>
+            <span className="ui-card-value">{formatMoney(stats.total_earned)}</span>
+          </div>
+          <div className="ui-card">
+            <span className="ui-card-label">К выплате в этом месяце</span>
+            <span className="ui-card-value">{formatMoney(stats.pending_payout)}</span>
+          </div>
+          <div className="ui-card">
+            <MetricRow label="Привлечено клиентов" value={String(stats.total_referred_clients)} />
+            <MetricRow label="Ваша ставка" value={`${stats.my_rate}%`} />
+          </div>
         </Section>
       )}
 
       {stats !== null && (
         <Section header="Начисления">
-          {items.length === 0 ? (
+          {loading ? (
+            <div style={{ padding: '8px 16px' }}>
+              <Caption>Загрузка…</Caption>
+            </div>
+          ) : items.length === 0 ? (
             <div style={{ padding: '8px 16px' }}>
               <Caption>Начислений пока нет</Caption>
             </div>
           ) : (
             items.map((tx) => (
-              <div key={tx.invoice_id} style={{ padding: '10px 16px', borderBottom: '1px solid var(--tgui--divider)' }}>
+              <div key={tx.invoice_id} className="ui-card">
                 <Text weight="2">{tx.client_name}</Text>
-                <div>
-                  <Caption>
-                    {formatDate(tx.paid_at)} · оплата {formatMoney(tx.sale_amount)} · ваша комиссия{' '}
-                    {formatMoney(tx.commission_amount)}
-                  </Caption>
-                </div>
+                <Caption>
+                  {formatDate(tx.paid_at)} · оплата {formatMoney(tx.sale_amount)} · комиссия {formatMoney(tx.commission_amount)}
+                </Caption>
               </div>
             ))
           )}
@@ -132,6 +140,7 @@ export function Partner() {
           Вперёд
         </Button>
       </div>
+      <div className="ui-tabbar-spacer" />
     </List>
   )
 }

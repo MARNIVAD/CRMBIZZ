@@ -14,8 +14,7 @@ from typing import Any
 from aiogram.filters import CommandObject
 from aiogram.types import WebAppInfo
 
-from bot.config import settings as bot_settings
-from bot.handlers.start import ONBOARDING_TEXT, start_plain, start_with_link
+from bot.handlers.start import ONBOARDING_TEXT, WEB_APP_URL, start_plain, start_with_link
 from tests.promo_helpers import API, make_owner, needs_db
 
 
@@ -55,7 +54,7 @@ async def test_owner_first_start_gets_guide_with_web_app_button_once(http) -> No
     button = _web_app_button(first)
     assert button.text == "Открыть CRM"
     assert isinstance(button.web_app, WebAppInfo)
-    assert button.web_app.url == bot_settings.MINI_APP_URL
+    assert button.web_app.url == WEB_APP_URL == "https://crmbizz.ru"
 
     async with async_session_factory() as session:
         owner = await session.scalar(select(User).where(User.telegram_id == telegram_id))

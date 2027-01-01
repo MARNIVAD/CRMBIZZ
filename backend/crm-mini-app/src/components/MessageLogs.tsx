@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Button, Caption, List, Section, Select, Title } from '@telegram-apps/telegram-ui'
+import { Caption, List, Section, Select } from '@telegram-apps/telegram-ui'
+import { ErrorBanner } from './ErrorBanner'
+import { PageHeader } from './PageHeader'
 import { errorText, isAbort } from '../lib/api'
-import { navigate } from '../lib/router'
 import { cellStyle, headStyle } from '../lib/tableStyles'
 import {
   DELIVERY_STATUS,
@@ -79,14 +80,7 @@ export function MessageLogs() {
 
   return (
     <List>
-      <div style={{ padding: '24px 16px 8px' }}>
-        <Button size="s" mode="plain" onClick={() => navigate('/')}>
-          ← На главную
-        </Button>
-        <Title level="1" weight="1">
-          Журнал
-        </Title>
-      </div>
+      <PageHeader title="Журнал" />
 
       <Section header="Фильтры">
         <Select header="Статус" value={status} onChange={(e) => changeStatus(e.target.value as StatusFilterValue)}>
@@ -107,14 +101,7 @@ export function MessageLogs() {
 
       {loading && <Skeleton />}
 
-      {!loading && error !== null && (
-        <div style={note}>
-          <Caption style={{ color: 'red' }}>{error}</Caption>{' '}
-          <Button size="s" mode="plain" onClick={retry}>
-            Повторить
-          </Button>
-        </div>
-      )}
+      {!loading && error !== null && <ErrorBanner message={error} onRetry={retry} />}
 
       {!loading && error === null && entries !== null && entries.length === 0 && (
         <div style={note}>
@@ -150,6 +137,7 @@ export function MessageLogs() {
           </table>
         </div>
       )}
+      <div className="ui-tabbar-spacer" />
     </List>
   )
 }

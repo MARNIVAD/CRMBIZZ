@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Button, Caption, Card, Input, List, Section, Text, Title } from '@telegram-apps/telegram-ui'
 import { ApiError, errorText, isAbort } from '../lib/api'
-import { navigate } from '../lib/router'
+import { ErrorBanner } from './ErrorBanner'
+import { PageHeader } from './PageHeader'
 import {
   CLAIM_CODE_PATTERN,
   claimReferralCode,
@@ -107,25 +108,11 @@ export function Referral() {
 
   return (
     <List>
-      <div style={{ padding: '24px 16px 8px' }}>
-        <Button size="s" mode="plain" onClick={() => navigate('/')}>
-          ← На главную
-        </Button>
-        <Title level="1" weight="1">
-          Рефералка
-        </Title>
-      </div>
+      <PageHeader title="Рефералка" />
 
       {loading && <Skeleton />}
 
-      {!loading && error !== null && (
-        <div style={{ padding: '8px 16px' }}>
-          <Caption style={{ color: 'red' }}>{error}</Caption>{' '}
-          <Button size="s" mode="plain" onClick={retry}>
-            Повторить
-          </Button>
-        </div>
-      )}
+      {!loading && error !== null && <ErrorBanner message={error} onRetry={retry} />}
 
       {!loading && error === null && data !== null && !data.has_custom_code && (
         <Section header="Твой промокод">
@@ -177,9 +164,15 @@ export function Referral() {
         <>
           <Section header="Статистика">
             <Card style={cardStyle}>
-              <div style={{ display: 'grid', gap: 8 }}>
-                <Text>Регистраций: {data.registrations}</Text>
-                <Text>Оплачено подписок: {data.paid_subscriptions}</Text>
+              <div style={{ display: 'grid', gap: 12 }}>
+                <div className="ui-row">
+                  <span className="ui-card-label">Регистраций</span>
+                  <span className="ui-row-value">{data.registrations}</span>
+                </div>
+                <div className="ui-row">
+                  <span className="ui-card-label">Оплачено подписок</span>
+                  <span className="ui-row-value">{data.paid_subscriptions}</span>
+                </div>
               </div>
             </Card>
           </Section>

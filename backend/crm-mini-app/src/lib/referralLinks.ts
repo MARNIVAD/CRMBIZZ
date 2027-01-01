@@ -19,12 +19,6 @@ export function fetchReferralLink(signal?: AbortSignal): Promise<ReferralLinkOve
   return apiRequest<ReferralLinkOverview>('/referral-links/me', { signal })
 }
 
-// Keeps the start of the link and its end, e.g. https://t.me/YourBot?start=b_1234…5678.
-export function shortenLink(link: string, head = 24, tail = 8): string {
-  if (link.length <= head + tail + 1) return link
-  return `${link.slice(0, head)}…${link.slice(-tail)}`
-}
-
 // The QR code as a data URI: the SVG is shown through <img>, so it cannot run scripts.
 export function svgDataUri(svg: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`

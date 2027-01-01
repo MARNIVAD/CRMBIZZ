@@ -18,7 +18,6 @@ from app.models.business import Business
 from app.models.user import User, UserRole
 from app.core.exceptions import ClientAlreadyExists, QrRegistrationClosed
 from app.services.client_service import register_telegram_client
-from bot.config import settings
 
 router = Router(name="start")
 
@@ -35,10 +34,14 @@ def parse_business_id(payload: str | None) -> uuid.UUID | None:
         return None
 
 
+# Address of the Mini App for the greeting button. It opens inside Telegram as a web app, not as a plain link.
+WEB_APP_URL = "https://crmbizz.ru"
+
+
 def app_keyboard() -> InlineKeyboardMarkup:
-    """The single "Открыть приложение" button."""
+    """The single "Открыть приложение" button: opens the Mini App inside Telegram (web_app)."""
     return InlineKeyboardMarkup(
-        inline_keyboard=[[InlineKeyboardButton(text="Открыть приложение", url=settings.MINI_APP_URL)]]
+        inline_keyboard=[[InlineKeyboardButton(text="Открыть приложение", web_app=WebAppInfo(url=WEB_APP_URL))]]
     )
 
 
@@ -118,7 +121,7 @@ ONBOARDING_TEXT = (
 def open_crm_keyboard() -> InlineKeyboardMarkup:
     """The owner's button: opens the CRM Mini App inside Telegram (web_app), not a plain link."""
     return InlineKeyboardMarkup(
-        inline_keyboard=[[InlineKeyboardButton(text="Открыть CRM", web_app=WebAppInfo(url=settings.MINI_APP_URL))]]
+        inline_keyboard=[[InlineKeyboardButton(text="Открыть CRM", web_app=WebAppInfo(url=WEB_APP_URL))]]
     )
 
 

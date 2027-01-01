@@ -38,7 +38,8 @@ class Settings(BaseSettings):
     SENTRY_TRACES_SAMPLE_RATE: float = 0.1
 
     # --- Infrastructure ----------------------------------------------------
-    DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/crm_bizz"
+    # Required: no default, so a missing variable fails at startup instead of silently using a built-in password.
+    DATABASE_URL: str
     REDIS_URL: str = "redis://localhost:6379/0"
     CELERY_BROKER_URL: str | None = None  # defaults to REDIS_URL
     CELERY_RESULT_BACKEND: str | None = None  # defaults to REDIS_URL

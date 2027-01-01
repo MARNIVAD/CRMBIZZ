@@ -13,8 +13,8 @@ from typing import Any
 
 import pytest
 from aiogram.filters import CommandObject
+from aiogram.types import WebAppInfo
 
-from bot.config import settings as bot_settings
 from bot.handlers.start import app_keyboard, parse_business_id, start_plain, start_with_link
 from tests.promo_helpers import API, make_owner, needs_db
 
@@ -39,10 +39,12 @@ def test_parse_business_id_accepts_only_b_uuid() -> None:
     assert parse_business_id("b_not-a-uuid") is None
 
 
-def test_app_button_points_to_configured_mini_app() -> None:
+def test_app_button_opens_mini_app_as_web_app() -> None:
     button = app_keyboard().inline_keyboard[0][0]
     assert button.text == "Открыть приложение"
-    assert button.url == bot_settings.MINI_APP_URL
+    assert isinstance(button.web_app, WebAppInfo)
+    assert button.web_app.url == "https://crmbizz.ru"
+    assert button.url is None
 
 
 @pytest.fixture
@@ -86,7 +88,7 @@ async def test_start_with_deep_link_links_customer_and_greets_with_business_name
         f"Добро пожаловать! Вы перешли по ссылке бизнеса {business.name}. "
         "Нажмите кнопку ниже, чтобы открыть приложение."
     )
-    assert sent["reply_markup"].inline_keyboard[0][0].url == bot_settings.MINI_APP_URL
+    assert sent["reply_markup"].inline_keyboard[0][0].web_app.url == "https://crmbizz.ru"
 
 
 @needs_db

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Caption, Cell, List, Section, Text, Title } from '@telegram-apps/telegram-ui'
 import { authHeaders } from '../lib/api'
 import { PromoRedeem } from './PromoRedeem'
+import { ErrorBanner } from './ErrorBanner'
 import { API_BASE } from '../lib/config'
 
 // Same shape as the backend's GET /api/v1/returns/stats (only the fields shown here).
@@ -33,6 +34,8 @@ export function StatsDashboard() {
   const [stats, setStats] = useState<ReturnStats | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  // Bumped by "Повторить": a new attempt number runs the request again.
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     // Aborting on cleanup keeps StrictMode's double-invoked effect (and unmounting) from setting stale state.
@@ -47,6 +50,7 @@ export function StatsDashboard() {
           setError(res.statusText || LOAD_ERROR)
           return
         }
+        setError(null)
         setStats((await res.json()) as ReturnStats)
       })
       .catch(() => {
@@ -58,7 +62,13 @@ export function StatsDashboard() {
       })
 
     return () => controller.abort()
-  }, [])
+  }, [attempt])
+
+  const retry = () => {
+    setLoading(true)
+    setError(null)
+    setAttempt((value) => value + 1)
+  }
 
   if (loading) {
     return (
@@ -71,7 +81,7 @@ export function StatsDashboard() {
   if (error !== null) {
     return (
       <div className="px-4 pt-6">
-        <Caption style={{ color: 'red' }}>{error}</Caption>
+        <ErrorBanner message={error} onRetry={retry} />
       </div>
     )
   }
