@@ -1,14 +1,10 @@
-# Production stack. Start with ./deploy.sh (see DEPLOY.md).
-# Nothing here is published to the host except what is needed: nginx on the host reaches the backend
-# through the 127.0.0.1 port below, and PostgreSQL / Redis are reachable only inside the crm_network.
-
-x-app: &app
+x-app:
   build: ./backend
   image: crm-bizz-backend:prod
   env_file: .env.prod
   restart: unless-stopped
-  networks: [crm_network]
-
+  networks: &id001
+  - crm_network
 services:
   db:
     image: postgres:15-alpine
@@ -18,71 +14,106 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     volumes:
-      - postgres_prod_data:/var/lib/postgresql/data
+    - postgres_prod_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test:
+      - CMD-SHELL
+      - pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}
       interval: 5s
       timeout: 5s
       retries: 10
-    networks: [crm_network]
-    # No `ports:` on purpose: the database is never reachable from outside the compose network.
-
+    networks:
+    - crm_network
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
+    command:
+    - redis-server
+    - --appendonly
+    - 'yes'
     volumes:
-      - redis_prod_data:/data
+    - redis_prod_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test:
+      - CMD
+      - redis-cli
+      - ping
       interval: 5s
       timeout: 5s
       retries: 10
-    networks: [crm_network]
-    # No `ports:` on purpose.
-
+    networks:
+    - crm_network
   backend:
-    <<: *app
-    # Migrations are applied by deploy.sh (alembic upgrade head), not on every start.
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2 --proxy-headers --forwarded-allow-ips=172.16.0.0/12
+    build: ./backend
+    image: crm-bizz-backend:prod
+    env_file: .env.prod
+    restart: unless-stopped
+    networks: *id001
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2 --proxy-headers
+      --forwarded-allow-ips=172.16.0.0/12
     environment:
       SENTRY_DSN: ${SENTRY_DSN}
     ports:
-      # Bound to loopback: only the host nginx can reach it. The API is never exposed on the public interface.
-      - "127.0.0.1:8000:8000"
+    - 127.0.0.1:8000:8000
     volumes:
-      - ./backend/app/static/qr:/backend/app/static/qr
+    - ./backend/app/static/qr:/backend/app/static/qr
     depends_on:
       db:
         condition: service_healthy
       redis:
         condition: service_healthy
-
   worker:
-    <<: *app
+    build: ./backend
+    image: crm-bizz-backend:prod
+    env_file: .env.prod
+    restart: unless-stopped
+    networks: *id001
     command: celery -A app.tasks.celery_app.celery_app worker --loglevel=info
     depends_on:
       backend:
         condition: service_started
-
   beat:
-    <<: *app
+    build: ./backend
+    image: crm-bizz-backend:prod
+    env_file: .env.prod
+    restart: unless-stopped
+    networks: *id001
     command: celery -A app.tasks.celery_app.celery_app beat --loglevel=info --schedule=/tmp/celerybeat-schedule
     depends_on:
       redis:
         condition: service_healthy
-
   bot:
-    <<: *app
+    build: ./backend
+    image: crm-bizz-backend:prod
+    env_file: .env.prod
+    restart: unless-stopped
+    networks: *id001
     command: python -m bot.main
     depends_on:
       backend:
         condition: service_started
-
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: crmbizz-nginx-1
+    restart: unless-stopped
+    ports:
+    - 80:80
+    - 443:443
+    volumes:
+    - ./nginx/conf.d:/etc/nginx/conf.d:ro
+    - ./backend/crm-mini-app/dist:/usr/share/nginx/html:ro
+    - certbot_webroot:/var/www/certbot
+    - certbot_certs:/etc/letsencrypt:ro
+    networks:
+    - crm_network
+    depends_on:
+      backend:
+        condition: service_healthy
 volumes:
-  postgres_prod_data:
-  redis_prod_data:
-
+  certbot_webroot: null
+  certbot_certs: null
+  postgres_prod_data: null
+  redis_prod_data: null
 networks:
   crm_network:
     name: crm_network
